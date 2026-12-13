@@ -490,3 +490,122 @@ output.success:not(:empty) {
     transition: none;
   }
 }
+
+.preferences,
+.preferences label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e4edff;
+  gap: 6px;
+  font-weight: 500;
+  font-size: 14px;
+}
+.preferences {
+  margin-top: 17px;
+  gap: 24px;
+}
+.preferences select {
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  color-scheme: dark;
+  min-height: 38px;
+  border: none;
+  cursor: pointer;
+}
+.preferences option {
+  background: #0f2849;
+}
+.preferences .icon {
+  color: #edcc88;
+}
+html:lang(en) h1 {
+  letter-spacing: 0;
+}
+html:lang(en) .services div {
+  flex-wrap: wrap;
+}
+html:lang(en) .text {
+  font-size: 13px;
+}
+@media (max-width: 430px) {
+  html:lang(en) .services :is(a, span) {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  html:lang(en) .services div {
+    gap: 4px;
+  }
+  html:lang(en) h1 {
+    font-size: 18px;
+  }
+  html:lang(en) .line {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  body {
+    padding-block: 24px;
+  }
+}
+:root[data-color='dark'] {
+  color-scheme: dark;
+  --ink: #e8eff9;
+  --muted: #b2c3da;
+  --blue: #f2cf8b;
+  --line: #304863;
+}
+[data-color='dark'] body {
+  background-color: #405a7c;
+  background-blend-mode: normal, multiply;
+}
+[data-color='dark'] .panel {
+  background: #10243c;
+  box-shadow:
+    0 22px 65px #0209189e,
+    inset 0 0 0 1px #324c6a;
+}
+[data-color='dark'] :is(.control, .vault, .seal, .vault button) {
+  background: #0b1b2f;
+  border-color: #415e7c;
+  color: var(--ink);
+}
+[data-color='dark'] .control .icon,
+[data-color='dark'] input::placeholder {
+  color: #9db2cb;
+}
+[data-color='dark'] .control:focus-within {
+  border-color: #e2c184;
+  box-shadow: 0 0 0 3px #cda15924;
+}
+[data-color='dark']
+  :is(.destination, .services, .services p, .services .icon, .vault code) {
+  color: var(--muted);
+}
+[data-color='dark'] .services p::before,
+[data-color='dark'] .services p::after {
+  background: var(--line);
+}
+[data-color='dark'] :is(.primary, .actions .primary) {
+  color: #0a1d35;
+  background: #edcc88;
+  border-color: #edcc88;
+}
+[data-color='dark'] .primary:hover {
+  background: #ffe1a9;
+}
+[data-color='dark'] :is(.text, nav button, a):hover {
+  color: #fff0c7;
+}
+[data-color='dark'] :is(.secondary, .reveal, .actions button:not(.primary)):hover {
+  background: #203c5c;
+  color: var(--ink);
+}
+[data-color='dark'] output:not(:empty) {
+  background: #481f2a;
+  color: #ffc7cb;
+}
+[data-color='dark'] output.success:not(:empty) {
+  background: #0d3c37;
+  color: #baf5e1;
+}

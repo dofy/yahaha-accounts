@@ -1,6 +1,8 @@
 import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
 import { hashPassword } from 'better-auth/crypto'
 import { page } from './page.js'
+import { english } from './messages.js'
+import preferences from './preferences.js?raw'
 import browser from './browser.js?raw'
 import css from './account.css?raw'
 import logo from './logo.svg?raw'
@@ -24,7 +26,12 @@ async function handle(request, env) {
   const path = url.pathname
   const asset = (body, type) =>
     new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
-  if (path === '/account.js') return asset(browser, 'text/javascript')
+  if (path === '/preferences.js') return asset(preferences, 'text/javascript')
+  if (path === '/account.js')
+    return asset(
+      'const english = ' + JSON.stringify(english) + '\n' + browser,
+      'text/javascript',
+    )
   if (path === '/account.css') return asset(css, 'text/css')
   if (path === '/logo.svg' || path === '/favicon.svg' || path === '/favicon.ico')
     return asset(logo, 'image/svg+xml')
