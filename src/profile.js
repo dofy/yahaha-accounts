@@ -1,5 +1,5 @@
-export const avatars = ['🦊', '🐸', '🐧', '🐻', '🐯', '🐼']
-const backgrounds = ['#ffe5ac', '#ccedd6', '#d8e9fa', '#f6d6c0', '#ffe6ab', '#d2eced']
+import { avatars } from './avatars.js'
+
 const url = (index) => 'https://auth.yahaha.net/avatars/' + index + '.svg'
 export const avatarOf = (image) =>
   Math.max(
@@ -7,7 +7,7 @@ export const avatarOf = (image) =>
     avatars.findIndex((_, i) => url(i) === image),
   )
 export function portrait(index) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><circle cx="40" cy="40" r="40" fill="${backgrounds[index]}"/><text x="40" y="57" text-anchor="middle" font-size="48">${avatars[index]}</text></svg>`
+  return avatars[index]?.svg
 }
 
 export function validProfile(value) {

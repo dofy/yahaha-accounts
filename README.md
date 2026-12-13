@@ -25,7 +25,7 @@ Open the [account center](https://auth.yahaha.net/login) and select **Sign up**.
 
 ## Update your profile
 
-Open [Yahaha Accounts](https://auth.yahaha.net/) and choose a display name and one of six avatars. Select **Save profile**. Your original sign-in username remains unchanged. Chess Sprout and Xiangqi Sprout refresh your profile when you return to either tab. Battleship keeps its own callsign.
+Open [Yahaha Accounts](https://auth.yahaha.net/) and choose a display name and one of 30 avatars, including chess and Xiangqi pieces. Select **Save profile**. Your original sign-in username remains unchanged. Chess Sprout and Xiangqi Sprout refresh your profile when you return to either tab. Battleship keeps its own callsign.
 
 The account center owns the display name and avatar. The two chess Workers use the private `ChessProfiles` service binding for updates to already signed-in sessions. The first chess save can initialize an unset profile once. Lessons and games remain in the chess database.
 

@@ -31,8 +31,11 @@ async function handle(request, env) {
   const path = url.pathname
   const asset = (body, type) =>
     new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
-  const avatar = path.match(/^\/avatars\/([0-5])\.svg$/)
-  if (avatar) return asset(portrait(Number(avatar[1])), 'image/svg+xml')
+  if (path.startsWith('/avatars/')) {
+    const id = path.match(/^\/avatars\/(0|[1-9]\d*)\.svg$/)?.[1]
+    const svg = id && portrait(Number(id))
+    return svg ? asset(svg, 'image/svg+xml') : json({}, 404)
+  }
   if (path === '/preferences.js') return asset(preferences, 'text/javascript')
   if (path === '/picker.js') return asset(picker, 'text/javascript')
   if (path === '/account.js')

@@ -1,4 +1,4 @@
-import { avatars } from './profile.js'
+import { avatars } from './avatars.js'
 import { icon } from './icons.js'
 import { passwordHint } from './messages.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
@@ -130,7 +130,7 @@ const escape = (value) =>
 function signedIn({ username = '', name = '', avatar = 0 } = {}) {
   return `<section class="identity">
     <div class="identity-heading">
-      <img id="portrait" alt="" width="62" height="62" src="/avatars/${avatar}.svg">
+      <span id="portrait">${avatars[avatar].svg}</span>
       <div><h2>个人资料</h2>
         <p><span>登录用户名</span> <b id="username" translate="no">${escape(username)}</b></p>
       </div>
@@ -144,9 +144,9 @@ function signedIn({ username = '', name = '', avatar = 0 } = {}) {
       <legend>头像</legend>
       <div>${avatars
         .map(
-          (_, i) => `<label>
-        <input type="radio" name="avatar" value="${i}" ${i === avatar ? 'checked' : ''} aria-label="头像 ${i + 1}">
-        <img src="/avatars/${i}.svg" alt="" width="42" height="42">
+          ({ zh, svg }, i) => `<label title="${zh}">
+        <input type="radio" name="avatar" value="${i}" ${i === avatar ? 'checked' : ''} aria-label="${zh}">
+        ${svg}
       </label>`,
         )
         .join('')}</div>
