@@ -1,3 +1,5 @@
+import { WorkerEntrypoint } from 'cloudflare:workers'
+import { avatarOf, chessProfile, portrait, updateProfile, validProfile } from './profile.js'
 import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
 import { validPasswordLength } from './password.js'
 import { hashPassword } from 'better-auth/crypto'
@@ -29,6 +31,8 @@ async function handle(request, env) {
   const path = url.pathname
   const asset = (body, type) =>
     new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
+  const avatar = path.match(/^\/avatars\/([0-5])\.svg$/)
+  if (avatar) return asset(portrait(Number(avatar[1])), 'image/svg+xml')
   if (path === '/preferences.js') return asset(preferences, 'text/javascript')
   if (path === '/picker.js') return asset(picker, 'text/javascript')
   if (path === '/account.js')
@@ -46,7 +50,15 @@ async function handle(request, env) {
   if (path === '/') {
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session) return Response.redirect(origin + '/login', 302)
-    return asset(page('account'), 'text/html')
+    const { name, image, email } = session.user
+    return asset(
+      page('account', undefined, {
+        username: email.split('@')[0],
+        name,
+        avatar: avatarOf(image),
+      }),
+      'text/html',
+    )
   }
   if (path.startsWith('/api/auth/') && publicApi.has(path.slice(10)))
     return auth.handler(request)
@@ -90,6 +102,19 @@ async function handle(request, env) {
     data = JSON.parse(await new Blob(chunks).text())
   } catch {
     return json({}, 400)
+  }
+  if (path === '/account/profile') {
+    const session = await auth.api.getSession({ headers: request.headers })
+    if (
+      !session ||
+      typeof data?.username !== 'string' ||
+      accountEmail(data.username) !== session.user.email
+    )
+      return json({ message: '登录状态已改变，请刷新页面。' }, 401)
+    if (!validProfile(data)) return json({ message: '请填写 1–32 位昵称并选择头像。' }, 400)
+    if (!(await updateProfile(env.DB, session.user.id, data)))
+      return json({ message: '登录状态已改变，请刷新页面。' }, 401)
+    return json({ ok: true })
   }
   if (
     !data ||
@@ -171,4 +196,14 @@ export default {
     )
     return new Response(response.body, { status: response.status, headers })
   },
+}
+
+// This entrypoint has no public route. Only the two chess Workers bind to it.
+export class ChessProfiles extends WorkerEntrypoint {
+  async fetch(request) {
+    if (request.method !== 'POST') return json({}, 405)
+    const { subject, initial } = await request.json()
+    const profile = await chessProfile(this.env.DB, subject, initial)
+    return profile ? json(profile) : json({}, 404)
+  }
 }

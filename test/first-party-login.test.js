@@ -29,6 +29,7 @@ test('one account signs into all registered clients with single-use PKCE codes',
         headers: { 'Content-Type': 'application/json', Origin: origin },
         body: JSON.stringify({
           name: 'Test Captain',
+          image: 'https://auth.yahaha.net/avatars/2.svg',
           email: 'captain@example.test',
           password: randomBytes(24).toString('hex'),
         }),
@@ -130,7 +131,9 @@ test('one account signs into all registered clients with single-use PKCE codes',
         )
       ).json()
       assert.equal(profile.sub, subject)
+      assert.equal(profile.sub, db.prepare('SELECT id FROM user').get().id)
       assert.equal(profile.name, 'Test Captain')
+      assert.equal(profile.picture, 'https://auth.yahaha.net/avatars/2.svg')
       assert.equal((await exchange()).status, 400)
     }
   } finally {

@@ -9,9 +9,9 @@
 
 | App | What follows you |
 | --- | --- |
-| [Battleship](https://battleship.yahaha.net/) | Signed-in battle results |
-| [Chess Sprout](https://chess.yahaha.net/) | Linked player profiles, progress and saved games |
-| [Xiangqi Sprout](https://xiangqi.yahaha.net/) | The same linked profiles, with separate Xiangqi lessons and games |
+| [Battleship](https://battleship.yahaha.net/) | Signed-in battle results. Your callsign stays separate. |
+| [Chess Sprout](https://chess.yahaha.net/) | Your shared name and avatar, chess lessons and saved games |
+| [Xiangqi Sprout](https://xiangqi.yahaha.net/) | The same name and avatar with separate Xiangqi lessons and games |
 
 The account center uses your browser language and system appearance by default. Choose English or Simplified Chinese and System, Light or Dark below any form. These choices stay in this browser and can be changed without losing your place.
 
@@ -22,6 +22,12 @@ Open the [account center](https://auth.yahaha.net/login) and select **Sign up**.
 1. Pick a username with 3–32 characters. Start with an English letter or digit. You can also use underscores and hyphens. Sign-in ignores letter case.
 2. Choose a unique password with 6–128 characters and select **Continue**.
 3. Select **Copy code** to copy the recovery code without revealing it, or **Show** to view it. Save it in a password manager. Select **I saved my recovery code**, then **Create account**.
+
+## Update your profile
+
+Open [Yahaha Accounts](https://auth.yahaha.net/) and choose a display name and one of six avatars. Select **Save profile**. Your original sign-in username remains unchanged. Chess Sprout and Xiangqi Sprout refresh your profile when you return to either tab. Battleship keeps its own callsign.
+
+The account center owns the display name and avatar. The two chess Workers use the private `ChessProfiles` service binding for updates to already signed-in sessions. The first chess save can initialize an unset profile once. Lessons and games remain in the chess database.
 
 ## Account recovery
 
@@ -34,7 +40,7 @@ Select **Forgot password?** on the sign-in screen. Enter your username, current 
 
 The service runs on Cloudflare Workers and D1 with Better Auth and the OAuth Provider plugin. The production issuer is `https://auth.yahaha.net/api/auth`. The [discovery document](https://auth.yahaha.net/api/auth/.well-known/openid-configuration) lists the authorization, token, UserInfo, and signing key endpoints.
 
-The [client migration](migrations/0002_first_party_clients.sql) registers three first-party public clients. Each uses the authorization code flow with PKCE (`S256`) and the `openid profile` scopes. Use the issuer and subject (`iss`, `sub`) together to identify a user. For the display name, fetch UserInfo and verify that its `sub` matches the ID token. See the [chess integration guide (Chinese)](docs/chess-integration.md) for callback URLs and profile linking.
+The [client migration](migrations/0002_first_party_clients.sql) registers three first-party public clients. Each uses the authorization code flow with PKCE (`S256`) and the `openid profile` scopes. Use the issuer and subject (`iss`, `sub`) together to identify a user. For the display name and avatar, fetch UserInfo and verify that its `sub` matches the ID token. See the [chess integration guide (Chinese)](docs/chess-integration.md) for callback URLs and profile synchronization.
 
 ## Local development
 

@@ -5,6 +5,17 @@ export const passwordHint = `请设置 ${passwordRange} 位密码`
 
 export const english = {
   账号中心: 'Accounts',
+  个人资料: 'Your profile',
+  登录用户名: 'Username',
+  昵称: 'Display name',
+  头像: 'Avatar',
+  保存资料: 'Save profile',
+  '两个棋站共用昵称和头像。海战代号单独设置。':
+    'Chess and Xiangqi share your name and avatar. Battleship uses a separate callsign.',
+  '资料已保存。': 'Profile saved.',
+  '登录状态已改变，请刷新页面。': 'Your session changed. Reload this page.',
+  '请填写 1–32 位昵称并选择头像。':
+    'Enter a display name of 1–32 characters and select an avatar.',
   登录: 'Sign in',
   注册: 'Sign up',
   已登录: 'Signed in',
@@ -51,12 +62,10 @@ export const english = {
   '请将恢复码粘贴到密码管理器中保存。': 'Paste the code into your password manager.',
   '无法自动复制，请点「显示」后手动复制。':
     'Copy failed. Select Show and copy the code manually.',
-  '请填写完整的 40 位原恢复码。':
-    'Enter all 40 characters of your current recovery code.',
+  '请填写完整的 40 位原恢复码。': 'Enter all 40 characters of your current recovery code.',
   '退出未完成，请重试。': 'Could not sign out. Please try again.',
   '提交失败，请检查输入后重试。': 'Check your details and try again.',
-  '授权未完成，请返回应用重试。':
-    'Authorization failed. Return to the app and try again.',
+  '授权未完成，请返回应用重试。': 'Authorization failed. Return to the app and try again.',
   '密码已重设，原恢复码已失效。请用新密码登录。':
     'Password reset. Your previous code has expired. Sign in with your new password.',
   '无法连接账号中心，请检查网络后重试。':
@@ -87,7 +96,9 @@ export const english = {
   深色: 'Dark',
 }
 for (const name of ['此应用', '海战', '国际象棋', '中国象棋']) {
-  english['允许' + name + '获取你的 Yahaha 账号标识和昵称？'] =
-    'Allow ' + english[name] + ' to access your Yahaha account ID and display name?'
+  english['允许' + name + '获取你的 Yahaha 账号标识、昵称和头像？'] =
+    'Allow ' + english[name] + ' to access your Yahaha account ID, display name and avatar?'
   english['登录后返回' + name] = 'Return to ' + english[name] + ' after signing in'
 }
+
+for (let i = 1; i <= 6; i++) english['头像 ' + i] = 'Avatar ' + i

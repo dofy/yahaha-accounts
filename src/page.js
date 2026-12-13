@@ -1,3 +1,4 @@
+import { avatars } from './profile.js'
 import { icon } from './icons.js'
 import { passwordHint } from './messages.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
@@ -112,7 +113,7 @@ function consent(name) {
   return `<section class="summary">
     <div class="seal">${icon('shield')}</div>
     <h2>授权登录</h2>
-    <p>允许${name || '此应用'}获取你的 Yahaha 账号标识和昵称？</p>
+    <p>允许${name || '此应用'}获取你的 Yahaha 账号标识、昵称和头像？</p>
     <div class="actions">
       <button name="allow" value="no">${icon('cancel')}取消</button>
       <button name="allow" value="yes" class="primary">${icon('check')}允许</button>
@@ -120,25 +121,59 @@ function consent(name) {
   </section>`
 }
 
-function signedIn() {
-  return `<section class="summary">
-    <div class="seal">${icon('shield')}</div>
-    <h2>已登录 Yahaha</h2>
-    <p>退出账号中心后，已登录的应用需单独退出。</p>
+const escape = (value) =>
+  value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+function signedIn({ username = '', name = '', avatar = 0 } = {}) {
+  return `<section class="identity">
+    <div class="identity-heading">
+      <img id="portrait" alt="" width="62" height="62" src="/avatars/${avatar}.svg">
+      <div><h2>个人资料</h2>
+        <p><span>登录用户名</span> <b id="username" translate="no">${escape(username)}</b></p>
+      </div>
+    </div>
+    <div class="field"><label for="nickname">昵称</label>
+      <div class="control">${icon('user')}
+        <input id="nickname" name="nickname" required maxlength="32" autocomplete="nickname" value="${escape(name)}">
+      </div>
+    </div>
+    <fieldset class="portraits">
+      <legend>头像</legend>
+      <div>${avatars
+        .map(
+          (_, i) => `<label>
+        <input type="radio" name="avatar" value="${i}" ${i === avatar ? 'checked' : ''} aria-label="头像 ${i + 1}">
+        <img src="/avatars/${i}.svg" alt="" width="42" height="42">
+      </label>`,
+        )
+        .join('')}</div>
+    </fieldset>
+    <p class="profile-hint">两个棋站共用昵称和头像。海战代号单独设置。</p>
+    <button class="primary" type="submit" value="save">${icon('check')}保存资料</button>
+    <output role="status" aria-live="polite"></output>
     ${destinations(true)}
-    <button class="secondary" type="submit">${icon('logout')}退出账号中心</button>
+    <button class="secondary" type="submit" value="logout" formnovalidate>${icon('logout')}退出账号中心</button>
+    <p class="profile-hint">退出账号中心后，已登录的应用需单独退出。</p>
   </section>`
 }
 
-export function page(view, params = new URLSearchParams()) {
+export function page(view, params = new URLSearchParams(), profile) {
   const app = apps.find(
     ([id, , , href]) =>
-      id === params.get('client_id') && href + 'auth/callback' === params.get('redirect_uri'),
+      id === params.get('client_id') &&
+      href + 'auth/callback' === params.get('redirect_uri'),
   )
   const title = { login: '登录', consent: '授权登录', account: '已登录' }[view]
   const contents =
-    view === 'account' ? signedIn() : view === 'consent' ? consent(app?.[1]) : credentials()
-  // All content comes from the local app registry, never from untrusted query text.
+    view === 'account'
+      ? signedIn(profile)
+      : view === 'consent'
+        ? consent(app?.[1])
+        : credentials()
+  // Only allow registered app labels. Escape user values in the account view.
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -156,9 +191,9 @@ export function page(view, params = new URLSearchParams()) {
     <h1><img src="/logo.svg" width="52" height="55" alt=""><span>Yahaha</span>账号中心</h1>
     <div class="panel">
       ${view === 'login' && app ? `<p class="destination">${icon(app[2])}登录后返回${app[1]}</p>` : ''}
-      <form data-view="${view}" method="post" action="${view === 'account' ? '/account/logout' : '/login'}">
+      <form data-view="${view}" method="post" action="${view === 'account' ? '/account/profile' : '/login'}">
         ${contents}
-        <output role="status" aria-live="polite"></output>
+        ${view === 'account' ? '' : '<output role="status" aria-live="polite"></output>'}
       </form>
       ${view === 'login' && !app ? destinations(false) : ''}
     </div>

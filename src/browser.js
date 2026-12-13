@@ -20,11 +20,14 @@ let lastMessage = ''
 
 // Capture static labels before the user interacts. Never translate form values.
 const translate = (text) =>
-  document.documentElement.lang === 'en' && Object.hasOwn(english, text) ? english[text] : text
+  document.documentElement.lang === 'en' && Object.hasOwn(english, text)
+    ? english[text]
+    : text
 const labels = []
 const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
 while (nodes.nextNode()) {
   const node = nodes.currentNode
+  if (node.parentElement.closest('[translate="no"]')) continue
   const source = node.data.trim()
   if (Object.hasOwn(english, source))
     labels.push(() => {
@@ -230,6 +233,18 @@ function resume() {
   location.assign('/api/auth/oauth2/authorize?' + params)
 }
 
+if (view === 'account') {
+  form.oninput = () => {
+    byId('portrait').src = '/avatars/' + form.avatar.value + '.svg'
+    message('')
+  }
+  form.nickname.addEventListener('invalid', (event) => {
+    event.preventDefault()
+    message('请填写 1–32 位昵称并选择头像。')
+    form.nickname.focus()
+  })
+}
+
 form.onsubmit = async (event) => {
   event.preventDefault()
   if (pending) return
@@ -256,6 +271,24 @@ form.onsubmit = async (event) => {
   form.inert = true
   try {
     if (view === 'account') {
+      if (event.submitter?.value !== 'logout') {
+        const name = form.nickname.value.trim()
+        if (!name) return message('请填写 1–32 位昵称并选择头像。')
+        const res = await fetch('/account/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: byId('username').textContent,
+            name,
+            avatar: Number(form.avatar.value),
+          }),
+        })
+        if (!res.ok)
+          return message((await res.json()).message || '提交失败，请检查输入后重试。')
+        form.nickname.value = name
+        message('资料已保存。', true)
+        return
+      }
       // A native no-referrer form posts Origin: null. Fetch preserves the same-origin check.
       const res = await fetch('/account/logout', { method: 'POST' })
       if (!res.ok) throw Error('退出未完成，请重试。')
