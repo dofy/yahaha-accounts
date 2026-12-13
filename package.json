@@ -1,0 +1,23 @@
+{
+  "name": "yahaha-accounts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "cf build",
+    "dev": "cf dev",
+    "deploy": "cf deploy",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@better-auth/oauth-provider": "1.7.30",
+    "better-auth": "1.7.30"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "cf": "1.1.0",
+    "vite": "^8.4.2"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

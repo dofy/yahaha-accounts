@@ -1,0 +1,26 @@
+import { bindings, defineConfig } from 'cf/config'
+export default defineConfig({
+  worker: {
+    name: 'yahaha-accounts',
+    domains: ['auth.yahaha.net'],
+    entrypoint: './src/index.js',
+    compatibilityDate: '2026-12-13',
+    compatibilityFlags: ['nodejs_compat'],
+    observability: {
+      enabled: true,
+      redactQueryString: true,
+      traces: { enabled: true, headSamplingRate: 0.01 },
+    },
+    env: {
+      DB: bindings.d1({
+        id: process.env.YAHAHA_ACCOUNTS_D1_ID,
+        name: 'yahaha-accounts',
+      }),
+      AUTH_SECRET: bindings.secret(),
+      ATTEMPTS: bindings.rateLimit({
+        namespace: '7106531',
+        simple: { limit: 15, period: 60 },
+      }),
+    },
+  },
+})
