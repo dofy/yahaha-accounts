@@ -250,9 +250,9 @@ function previewAvatar() {
 if (view === 'account') {
   for (const button of form.querySelectorAll('[data-shuffle]')) {
     button.onclick = () => {
-      const options = form.elements.namedItem(button.dataset.shuffle)
-      const offset = 1 + Math.floor(Math.random() * (options.length - 1))
-      options[(Number(options.value) + offset) % options.length].click()
+      const radios = form.elements.namedItem(button.dataset.shuffle)
+      const options = Array.from(radios).filter((radio) => !radio.checked)
+      options[Math.floor(Math.random() * options.length)].click()
     }
   }
   form.oninput = ({ target }) => {
