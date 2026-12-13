@@ -1,5 +1,6 @@
 // A common 24-unit grid keeps action icons and application marks aligned.
 const symbols = {
+  down: '<path d="m6 9 6 6 6-6"/>',
   language:
     '<path d="M3 5h12m-6-3v3m3 0c-1 6-5 10-10 12m3-9c1 4 3 6 6 8m1 5 5-13 5 13m-8-4h6"/>',
   theme:

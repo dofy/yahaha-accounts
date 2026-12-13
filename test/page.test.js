@@ -53,3 +53,16 @@ test('preferences are available outside the credential form on every page', () =
     }
   }
 })
+
+test('themed pickers on all account screens have labelled options outside the form', () => {
+  for (const view of ['login', 'consent', 'account']) {
+    const html = page(view)
+    assert.doesNotMatch(html, /<select\b/)
+    const footer = html.split('</form>')[1]
+    for (const key of ['language', 'theme']) {
+      assert.ok(footer.includes('aria-controls="pick-' + key + '"'))
+      assert.ok(footer.includes('id="pick-' + key + '"'))
+    }
+    assert.equal(footer.match(/role="option"/g).length, 6)
+  }
+})

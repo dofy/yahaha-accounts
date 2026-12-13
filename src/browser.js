@@ -1,3 +1,5 @@
+import { bindPicker } from '/picker.js'
+
 const form = document.querySelector('form')
 const output = form.querySelector('output')
 const view = form.dataset.view
@@ -18,9 +20,7 @@ let lastMessage = ''
 
 // Capture static labels before the user interacts. Never translate form values.
 const translate = (text) =>
-  document.documentElement.lang === 'en' && Object.hasOwn(english, text)
-    ? english[text]
-    : text
+  document.documentElement.lang === 'en' && Object.hasOwn(english, text) ? english[text] : text
 const labels = []
 const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
 while (nodes.nextNode()) {
@@ -40,6 +40,17 @@ for (const el of document.querySelectorAll('[placeholder], [aria-label]')) {
 }
 function updateLanguage() {
   labels.forEach((render) => render())
+  for (const button of controls) {
+    const current = document.documentElement.dataset[button.dataset.preference]
+    const menu = byId(button.getAttribute('aria-controls'))
+    for (const item of menu.querySelectorAll('[role="option"]')) {
+      const selected = item.dataset.value === current
+      item.setAttribute('aria-selected', String(selected))
+      if (selected)
+        button.querySelector('.pick-text').textContent =
+          item.querySelector('.pick-text').textContent
+    }
+  }
   const login = mode === 'login',
     reset = mode === 'recover'
   const heading =
@@ -69,9 +80,8 @@ function updateLanguage() {
   text('#show span', masked ? '显示' : '隐藏')
   if (masked) byId('code').setAttribute('aria-label', translate('恢复码已隐藏'))
 }
-for (const control of document.querySelectorAll('select[data-preference]')) {
-  control.value = document.documentElement.dataset[control.dataset.preference]
-}
+const controls = document.querySelectorAll('button[data-preference]')
+for (const button of controls) bindPicker(button)
 window.addEventListener('yahaha-preferences', updateLanguage)
 updateLanguage()
 
@@ -142,6 +152,25 @@ function select(next) {
 }
 
 if (view === 'login') {
+  // Keep constraint validation, but use the same translated output as server errors.
+  form.addEventListener(
+    'invalid',
+    (event) => {
+      event.preventDefault()
+      const field = event.target
+      if (field !== form.querySelector('input:invalid')) return
+      const required = field.validity.valueMissing
+      const messages = {
+        username: required ? '请输入用户名' : '3–32 位，英文字母或数字开头，可含 _ 和 -。',
+        password: required ? '请输入密码' : '请设置 12–128 位密码',
+        oldCode: '请填写完整的 40 位原恢复码。',
+        saved: '请先显示或复制恢复码，保存后再勾选。',
+      }
+      message(messages[field.name])
+      field.focus()
+    },
+    true,
+  )
   for (const button of form.querySelectorAll('[data-mode]'))
     button.onclick = () => select(button.dataset.mode)
   for (const button of form.querySelectorAll('.reveal')) {
