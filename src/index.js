@@ -1,5 +1,12 @@
 import { WorkerEntrypoint } from 'cloudflare:workers'
-import { avatarOf, chessProfile, portrait, updateProfile, validProfile } from './profile.js'
+import { portrait } from './avatars.js'
+import {
+  avatarOf,
+  chessProfile,
+  parsePortrait,
+  updateProfile,
+  validProfile,
+} from './profile.js'
 import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
 import { validPasswordLength } from './password.js'
 import { hashPassword } from 'better-auth/crypto'
@@ -32,8 +39,8 @@ async function handle(request, env) {
   const asset = (body, type) =>
     new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
   if (path.startsWith('/avatars/')) {
-    const id = path.match(/^\/avatars\/(0|[1-9]\d*)\.svg$/)?.[1]
-    const svg = id && portrait(Number(id))
+    const ids = parsePortrait(path)
+    const svg = ids && portrait(ids.avatar, ids.avatarColor)
     return svg ? asset(svg, 'image/svg+xml') : json({}, 404)
   }
   if (path === '/preferences.js') return asset(preferences, 'text/javascript')
@@ -58,7 +65,7 @@ async function handle(request, env) {
       page('account', undefined, {
         username: email.split('@')[0],
         name,
-        avatar: avatarOf(image),
+        ...avatarOf(image),
       }),
       'text/html',
     )
@@ -114,7 +121,8 @@ async function handle(request, env) {
       accountEmail(data.username) !== session.user.email
     )
       return json({ message: '登录状态已改变，请刷新页面。' }, 401)
-    if (!validProfile(data)) return json({ message: '请填写 1–32 位昵称并选择头像。' }, 400)
+    if (!validProfile(data))
+      return json({ message: '请填写 1–32 位昵称并选择头像。' }, 400)
     if (!(await updateProfile(env.DB, session.user.id, data)))
       return json({ message: '登录状态已改变，请刷新页面。' }, 401)
     return json({ ok: true })

@@ -70,6 +70,7 @@ function updateLanguage() {
               : '注册'
   document.title = translate(heading) + ' · Yahaha ' + translate('账号中心')
   output.textContent = translate(lastMessage)
+  if (view === 'account') previewAvatar()
   if (view !== 'login') return
   const text = (selector, value) => {
     document.querySelector(selector).textContent = translate(value)
@@ -233,10 +234,29 @@ function resume() {
   location.assign('/api/auth/oauth2/authorize?' + params)
 }
 
+function previewAvatar() {
+  const color = form.querySelector('input[name="avatarColor"]:checked').dataset.fill
+  for (const radio of form.avatar) {
+    const svg = radio.nextElementSibling
+    svg.firstElementChild.setAttribute('fill', (radio.checked && color) || radio.dataset.fill)
+    if (radio.checked) byId('portrait').replaceChildren(svg.cloneNode(true))
+  }
+  for (const group of form.querySelectorAll('.portraits')) {
+    const selected = group.querySelector('input:checked')
+    group.querySelector('small').textContent = selected.getAttribute('aria-label')
+  }
+}
+
 if (view === 'account') {
+  for (const button of form.querySelectorAll('[data-shuffle]')) {
+    button.onclick = () => {
+      const options = form.elements.namedItem(button.dataset.shuffle)
+      const offset = 1 + Math.floor(Math.random() * (options.length - 1))
+      options[(Number(options.value) + offset) % options.length].click()
+    }
+  }
   form.oninput = ({ target }) => {
-    if (target.name === 'avatar')
-      byId('portrait').replaceChildren(target.nextElementSibling.cloneNode(true))
+    if (target.type === 'radio') previewAvatar()
     message('')
   }
   form.nickname.addEventListener('invalid', (event) => {
@@ -282,6 +302,7 @@ form.onsubmit = async (event) => {
             username: byId('username').textContent,
             name,
             avatar: Number(form.avatar.value),
+            avatarColor: Number(form.avatarColor.value),
           }),
         })
         if (!res.ok)

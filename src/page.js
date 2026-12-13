@@ -1,4 +1,4 @@
-import { avatars } from './avatars.js'
+import { avatars, avatarColors, portrait } from './avatars.js'
 import { icon } from './icons.js'
 import { passwordHint } from './messages.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
@@ -127,10 +127,32 @@ const escape = (value) =>
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;')
-function signedIn({ username = '', name = '', avatar = 0 } = {}) {
+function choices(name, title, shuffle, options, current, color) {
+  return `<fieldset class="portraits${name === 'avatarColor' ? ' swatches' : ''}">
+    <legend><span>
+      <span>${title}</span>
+      <small aria-live="polite"></small>
+      <button type="button" class="shuffle" data-shuffle="${name}" aria-label="${shuffle}">
+        ${icon('dice')}<span>随机</span>
+      </button>
+    </span></legend>
+    <div>${options
+      .map((item, i) => {
+        const selected = i === current
+        const svg = name === 'avatar' ? portrait(i, selected ? color : 0) : item.svg
+        return `<label title="${item.zh}">
+        <input type="radio" name="${name}" value="${i}" ${selected ? 'checked' : ''} aria-label="${item.zh}" data-fill="${item.bg ?? item.fill}">
+        ${svg}
+      </label>`
+      })
+      .join('')}</div>
+  </fieldset>`
+}
+
+function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0 } = {}) {
   return `<section class="identity">
     <div class="identity-heading">
-      <span id="portrait">${avatars[avatar].svg}</span>
+      <span id="portrait">${portrait(avatar, avatarColor)}</span>
       <div><h2>个人资料</h2>
         <p><span>登录用户名</span> <b id="username" translate="no">${escape(username)}</b></p>
       </div>
@@ -140,17 +162,8 @@ function signedIn({ username = '', name = '', avatar = 0 } = {}) {
         <input id="nickname" name="nickname" required maxlength="32" autocomplete="nickname" value="${escape(name)}">
       </div>
     </div>
-    <fieldset class="portraits">
-      <legend>头像</legend>
-      <div>${avatars
-        .map(
-          ({ zh, svg }, i) => `<label title="${zh}">
-        <input type="radio" name="avatar" value="${i}" ${i === avatar ? 'checked' : ''} aria-label="${zh}">
-        ${svg}
-      </label>`,
-        )
-        .join('')}</div>
-    </fieldset>
+    ${choices('avatar', '头像', '随机头像', avatars, avatar, avatarColor)}
+    ${choices('avatarColor', '背景色', '随机背景色', avatarColors, avatarColor)}
     <p class="profile-hint">两个棋站共用昵称和头像。海战代号单独设置。</p>
     <button class="primary" type="submit" value="save">${icon('check')}保存资料</button>
     <output role="status" aria-live="polite"></output>

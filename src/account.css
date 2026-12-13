@@ -687,15 +687,44 @@ html:lang(en) .text {
   padding: 0;
 }
 .portraits legend {
+  width: 100%;
   font-size: 15px;
   font-weight: 600;
   padding: 0;
 }
+.portraits legend > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.portraits small {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.portraits .shuffle {
+  margin-left: auto;
+  padding: 6px 10px;
+  min-height: 36px;
+  gap: 5px;
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--ring);
+  background: color-mix(in srgb, var(--ring) 8%, transparent);
+}
+.portraits .shuffle:hover {
+  background: color-mix(in srgb, var(--ring) 15%, transparent);
+}
+.portraits .shuffle svg {
+  width: 17px;
+  height: 17px;
+}
 .portraits div {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 6px 0;
-  margin-top: 10px;
+  gap: 2px 0;
+  margin-top: 5px;
 }
 .portraits label {
   display: grid;
@@ -714,12 +743,19 @@ html:lang(en) .text {
   cursor: pointer;
   margin: 0;
 }
-.portraits svg {
+.portraits label svg {
   display: block;
-  width: min(100%, 44px);
+  width: min(100%, 42px);
   aspect-ratio: 1;
   border-radius: 50%;
   outline-offset: 2px;
+}
+.swatches label svg {
+  width: min(100%, 30px);
+}
+.portraits.swatches label:has(:checked)::after {
+  bottom: 3px;
+  left: calc(50% + 4px);
 }
 .portraits label:hover svg {
   outline: 2px solid var(--ring);
@@ -747,7 +783,7 @@ html:lang(en) .text {
 }
 @media (max-width: 359px) {
   .portraits div {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    margin-inline: -5px;
   }
 }
 [data-color='dark'] .portraits {
