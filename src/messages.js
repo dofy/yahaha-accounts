@@ -1,3 +1,4 @@
+import { avatars } from './avatars.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
 
 const passwordRange = `${minPasswordLength}–${maxPasswordLength}`
@@ -101,4 +102,4 @@ for (const name of ['此应用', '海战', '国际象棋', '中国象棋']) {
   english['登录后返回' + name] = 'Return to ' + english[name] + ' after signing in'
 }
 
-for (let i = 1; i <= 6; i++) english['头像 ' + i] = 'Avatar ' + i
+for (const { zh, en } of avatars) english[zh] = en

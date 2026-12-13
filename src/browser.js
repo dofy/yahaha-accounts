@@ -34,8 +34,8 @@ while (nodes.nextNode()) {
       node.data = translate(source)
     })
 }
-for (const el of document.querySelectorAll('[placeholder], [aria-label]')) {
-  for (const attr of ['placeholder', 'aria-label']) {
+for (const el of document.querySelectorAll('[placeholder], [aria-label], [title]')) {
+  for (const attr of ['placeholder', 'aria-label', 'title']) {
     if (el.id === 'code' || !el.hasAttribute(attr)) continue
     const source = el.getAttribute(attr)
     labels.push(() => el.setAttribute(attr, translate(source)))
@@ -234,8 +234,9 @@ function resume() {
 }
 
 if (view === 'account') {
-  form.oninput = () => {
-    byId('portrait').src = '/avatars/' + form.avatar.value + '.svg'
+  form.oninput = ({ target }) => {
+    if (target.name === 'avatar')
+      byId('portrait').replaceChildren(target.nextElementSibling.cloneNode(true))
     message('')
   }
   form.nickname.addEventListener('invalid', (event) => {
