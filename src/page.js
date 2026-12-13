@@ -1,4 +1,4 @@
-import { avatars, avatarColors, portrait } from './avatars.js'
+import { avatarOptions, avatarColors, portrait } from './avatars.js'
 import { icon } from './icons.js'
 import { passwordHint } from './messages.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
@@ -137,7 +137,7 @@ function choices(name, title, shuffle, options, current, color) {
       </button>
     </span></legend>
     <div>${options
-      .map((item, i) => {
+      .map(([i, item]) => {
         const selected = i === current
         const svg = name === 'avatar' ? portrait(i, selected ? color : 0) : item.svg
         return `<label title="${item.zh}">
@@ -162,8 +162,8 @@ function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0 } = {}
         <input id="nickname" name="nickname" required maxlength="32" autocomplete="nickname" value="${escape(name)}">
       </div>
     </div>
-    ${choices('avatar', '头像', '随机头像', avatars, avatar, avatarColor)}
-    ${choices('avatarColor', '背景色', '随机背景色', avatarColors, avatarColor)}
+    ${choices('avatar', '头像', '随机头像', avatarOptions, avatar, avatarColor)}
+    ${choices('avatarColor', '背景色', '随机背景色', [...avatarColors.entries()], avatarColor)}
     <p class="profile-hint">两个棋站共用昵称和头像。海战代号单独设置。</p>
     <button class="primary" type="submit" value="save">${icon('check')}保存资料</button>
     <output role="status" aria-live="polite"></output>
