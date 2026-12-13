@@ -678,6 +678,20 @@ html:lang(en) .text {
 .identity-heading b {
   color: var(--ink);
 }
+#shuffleNickname {
+  flex: 0 0 44px;
+  height: 44px;
+  border-radius: 8px;
+  margin-right: 2px;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 9%, transparent);
+}
+#shuffleNickname:hover {
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
+}
+#shuffleNickname .icon {
+  color: inherit;
+}
 .portraits {
   --ring: var(--blue);
   --mark: #fff;

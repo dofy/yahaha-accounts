@@ -149,7 +149,7 @@ function choices(name, title, shuffle, options, current, color) {
   </fieldset>`
 }
 
-function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0 } = {}) {
+function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0, linked = false } = {}) {
   return `<section class="identity">
     <div class="identity-heading">
       <span id="portrait">${portrait(avatar, avatarColor)}</span>
@@ -159,7 +159,8 @@ function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0 } = {}
     </div>
     <div class="field"><label for="nickname">昵称</label>
       <div class="control">${icon('user')}
-        <input id="nickname" name="nickname" required maxlength="32" autocomplete="nickname" value="${escape(name)}">
+        <input id="nickname" name="nickname" required maxlength="32" autocomplete="nickname" data-linked="${linked}" value="${escape(name)}">
+        <button type="button" id="shuffleNickname" aria-label="随机昵称" title="随机昵称">${icon('dice')}</button>
       </div>
     </div>
     ${choices('avatar', '头像', '随机头像', avatarOptions, avatar, avatarColor)}

@@ -1,4 +1,5 @@
 import { bindPicker } from '/picker.js'
+import { nickname } from '/names.js'
 
 const form = document.querySelector('form')
 const output = form.querySelector('output')
@@ -248,6 +249,18 @@ function previewAvatar() {
 }
 
 if (view === 'account') {
+  function generateName(keepAdjective) {
+    const label = form.querySelector('input[name="avatar"]:checked').getAttribute('aria-label')
+    form.nickname.value = nickname(
+      label,
+      document.documentElement.lang === 'en',
+      form.nickname.value,
+      keepAdjective,
+    )
+    form.nickname.dataset.linked = 'true'
+    message('')
+  }
+  byId('shuffleNickname').onclick = () => generateName(false)
   for (const button of form.querySelectorAll('[data-shuffle]')) {
     button.onclick = () => {
       const radios = form.elements.namedItem(button.dataset.shuffle)
@@ -256,6 +269,9 @@ if (view === 'account') {
     }
   }
   form.oninput = ({ target }) => {
+    if (target === form.nickname) form.nickname.dataset.linked = 'false'
+    if (target.name === 'avatar' && form.nickname.dataset.linked === 'true')
+      generateName(true)
     if (target.type === 'radio') previewAvatar()
     message('')
   }
@@ -301,6 +317,7 @@ form.onsubmit = async (event) => {
           body: JSON.stringify({
             username: byId('username').textContent,
             name,
+            profileMode: form.nickname.dataset.linked === 'true' ? 'linked' : 'custom',
             avatar: Number(form.avatar.value),
             avatarColor: Number(form.avatarColor.value),
           }),
@@ -322,6 +339,7 @@ form.onsubmit = async (event) => {
       ? { accept: event.submitter?.value === 'yes', oauth_query: oauth.toString() }
       : {
           username: form.username.value.trim(),
+          ...(mode === 'register' && { language: document.documentElement.lang }),
           password: form.password.value,
           ...(mode === 'recover' && { oldCode: form.oldCode.value }),
           ...(backingUp && { newCode: recovery }),
