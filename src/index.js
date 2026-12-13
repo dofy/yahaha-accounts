@@ -10,6 +10,7 @@ import {
 } from './profile.js'
 import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
 import { handleAdmin } from './admin.js'
+import { gameSessionAllowed } from './game-sessions.js'
 import { recoverAccount } from './recovery.js'
 import { readSmallBody } from './request-body.js'
 import { validPasswordLength } from './password.js'
@@ -189,11 +190,17 @@ export default {
   },
 }
 
-// This entrypoint has no public route. Only the two chess Workers bind to it.
+// This entrypoint is available only to Workers with the private service binding.
 export class ChessProfiles extends WorkerEntrypoint {
   async fetch(request) {
     if (request.method !== 'POST') return json({}, 405)
-    const { subject, initial } = await request.json()
+    const path = new URL(request.url).pathname
+    const { subject, initial, startedAt } = await request.json()
+    if (path === '/session') {
+      const allowed = await gameSessionAllowed(this.env.DB, subject, startedAt)
+      return new Response(null, { status: allowed ? 204 : 403 })
+    }
+    if (path !== '/') return json({}, 404)
     const profile = await chessProfile(this.env.DB, subject, initial)
     return profile ? json(profile) : json({}, 404)
   }
