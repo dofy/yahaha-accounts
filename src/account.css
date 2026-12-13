@@ -525,6 +525,30 @@ output.success:not(:empty) {
   }
 }
 
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 18px;
+  color: #c9d8e9;
+  font-size: 12px;
+}
+.credits a {
+  display: inline;
+  color: #f3d599;
+}
+.credits a:hover {
+  color: white;
+  text-decoration: underline;
+}
+.credits samp {
+  color: #e1ecfa;
+  background: #ffffff12;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
 .preferences {
   display: flex;
   justify-content: center;

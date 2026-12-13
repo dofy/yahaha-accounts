@@ -67,6 +67,8 @@ npm run build
 npm audit --omit=dev
 ```
 
+The sign-in, consent and profile pages display the release version from `package.json` alongside the Seven copyright and [Yahaha](https://yahaha.net/) credit. The account center remains online-only and registers no service worker.
+
 ## Deployment
 
 Open a pull request against `main`. GitHub Actions runs the login tests, builds the Worker and checks the deployment with a placeholder D1 ID. You can merge your own pull request without another review. Direct pushes to `main` are blocked.

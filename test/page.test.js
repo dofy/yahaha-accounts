@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { page } from '../src/page.js'
+import metadata from '../package.json' with { type: 'json' }
 
 test('all account views use the shared identity and labelled icon buttons', () => {
   for (const view of ['login', 'account', 'consent']) {
@@ -8,6 +9,10 @@ test('all account views use the shared identity and labelled icon buttons', () =
     assert.match(html, /rel="icon"[^>]*href="\/favicon.svg"/)
     assert.match(html, /src="\/logo.svg"/)
     assert.match(html, /href="\/account.css"/)
+    assert.ok(html.includes(`© ${new Date().getFullYear()} Seven`))
+    assert.ok(html.includes('Powered by <a href="https://yahaha.net/"'))
+    assert.ok(html.includes(`<samp>v${metadata.version}</samp>`))
+    assert.doesNotMatch(html, /rel="manifest"|serviceWorker|\/sw\.js/)
     for (const [, attrs, inner] of html.matchAll(
       /<button\b([^>]*)>([\s\S]*?)<\/button>/g,
     )) {
