@@ -1,4 +1,4 @@
-import { avatars } from './avatars.js'
+import { avatars, avatarColors } from './avatars.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
 
 const passwordRange = `${minPasswordLength}–${maxPasswordLength}`
@@ -10,6 +10,10 @@ export const english = {
   登录用户名: 'Username',
   昵称: 'Display name',
   头像: 'Avatar',
+  背景色: 'Background',
+  随机: 'Shuffle',
+  随机头像: 'Shuffle avatar',
+  随机背景色: 'Shuffle background',
   保存资料: 'Save profile',
   '两个棋站共用昵称和头像。海战代号单独设置。':
     'Chess and Xiangqi share your name and avatar. Battleship uses a separate callsign.',
@@ -102,4 +106,4 @@ for (const name of ['此应用', '海战', '国际象棋', '中国象棋']) {
   english['登录后返回' + name] = 'Return to ' + english[name] + ' after signing in'
 }
 
-for (const { zh, en } of avatars) english[zh] = en
+for (const { zh, en } of [...avatars, ...avatarColors]) english[zh] = en
