@@ -127,6 +127,7 @@ export function page(view, params = new URLSearchParams()) {
   <meta name="theme-color" content="#081c36">
   <title>${title} · Yahaha 账号中心</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <script src="/preferences.js"></script>
   <link rel="stylesheet" href="/account.css">
   <script src="/account.js" defer></script>
 </head>
@@ -140,6 +141,14 @@ export function page(view, params = new URLSearchParams()) {
         <output role="status" aria-live="polite"></output>
       </form>
       ${view === 'login' && !app ? destinations(false) : ''}
+    </div>
+    <div class="preferences">
+      <label>${icon('language')}<select data-preference="language" aria-label="语言">
+        <option value="auto">自动</option><option value="zh">中文</option><option value="en">English</option>
+      </select></label>
+      <label>${icon('theme')}<select data-preference="theme" aria-label="外观">
+        <option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
+      </select></label>
     </div>
   </main>
 </body>

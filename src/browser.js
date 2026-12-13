@@ -13,10 +13,72 @@ let recovery = ''
 let backingUp = false
 let reviewed = false
 let pending = false
+let copied = false
+let lastMessage = ''
+
+// Capture static labels before the user interacts. Never translate form values.
+const translate = (text) =>
+  document.documentElement.lang === 'en' && Object.hasOwn(english, text)
+    ? english[text]
+    : text
+const labels = []
+const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+while (nodes.nextNode()) {
+  const node = nodes.currentNode
+  const source = node.data.trim()
+  if (Object.hasOwn(english, source))
+    labels.push(() => {
+      node.data = translate(source)
+    })
+}
+for (const el of document.querySelectorAll('[placeholder], [aria-label]')) {
+  for (const attr of ['placeholder', 'aria-label']) {
+    if (el.id === 'code' || !el.hasAttribute(attr)) continue
+    const source = el.getAttribute(attr)
+    labels.push(() => el.setAttribute(attr, translate(source)))
+  }
+}
+function updateLanguage() {
+  labels.forEach((render) => render())
+  const login = mode === 'login',
+    reset = mode === 'recover'
+  const heading =
+    view === 'consent'
+      ? '授权登录'
+      : view === 'account'
+        ? '已登录'
+        : backingUp
+          ? '保存恢复码'
+          : login
+            ? '登录'
+            : reset
+              ? '重设密码'
+              : '注册'
+  document.title = translate(heading) + ' · Yahaha ' + translate('账号中心')
+  output.textContent = translate(lastMessage)
+  if (view !== 'login') return
+  const text = (selector, value) => {
+    document.querySelector(selector).textContent = translate(value)
+  }
+  text('#back span', backingUp ? '返回修改' : '返回登录')
+  text('#codeTitle', reset ? '新恢复码' : '账号恢复码')
+  text('#passwordLabel', reset ? '新密码' : '密码')
+  text('#copy span', copied ? '已复制' : '复制恢复码')
+  form.password.placeholder = translate(login ? '请输入密码' : '请设置 12–128 位密码')
+  const masked = byId('show').getAttribute('aria-pressed') !== 'true'
+  text('#show span', masked ? '显示' : '隐藏')
+  if (masked) byId('code').setAttribute('aria-label', translate('恢复码已隐藏'))
+}
+for (const control of document.querySelectorAll('select[data-preference]')) {
+  control.value = document.documentElement.dataset[control.dataset.preference]
+}
+window.addEventListener('yahaha-preferences', updateLanguage)
+updateLanguage()
 
 function message(text, ok = false) {
   output.classList.toggle('success', ok)
-  output.textContent = text
+  lastMessage = text
+  output.textContent = translate(text)
 }
 
 function revealCode(show) {
@@ -25,10 +87,10 @@ function revealCode(show) {
   if (show) {
     reviewed = true
     code.removeAttribute('aria-label')
-  } else code.setAttribute('aria-label', '恢复码已隐藏')
+  } else code.setAttribute('aria-label', translate('恢复码已隐藏'))
   const button = byId('show')
   button.setAttribute('aria-pressed', String(show))
-  button.querySelector('span').textContent = show ? '隐藏' : '显示'
+  button.querySelector('span').textContent = translate(show ? '隐藏' : '显示')
 }
 
 function showStep(backup) {
@@ -37,20 +99,16 @@ function showStep(backup) {
   const login = mode === 'login'
   const reset = mode === 'recover'
   const action = backup || login ? mode : 'next'
-  document.title =
-    (backup ? '保存恢复码' : login ? '登录' : reset ? '重设密码' : '注册') +
-    ' · Yahaha 账号中心'
   byId('credentials').hidden = backup
   byId('backup').hidden = !backup
   byId('back').hidden = !reset && !backup
-  byId('back').querySelector('span').textContent = backup ? '返回修改' : '返回登录'
-  byId('codeTitle').textContent = reset ? '新恢复码' : '账号恢复码'
   byId('replacement').hidden = !reset
   form.saved.disabled = !backup
   form.saved.required = backup
   form.saved.checked = false
-  byId('copy').querySelector('span').textContent = '复制恢复码'
+  copied = false
   revealCode(false)
+  updateLanguage()
   for (const item of form.querySelectorAll('[data-action]'))
     item.hidden = item.dataset.action !== action
   message('')
@@ -75,8 +133,6 @@ function select(next) {
   form.oldCode.required = reset
   form.oldCode.value = form.password.value = ''
   form.password.autocomplete = login ? 'current-password' : 'new-password'
-  form.password.placeholder = login ? '请输入密码' : '请设置 12–128 位密码'
-  byId('passwordLabel').textContent = reset ? '新密码' : '密码'
   for (const button of form.querySelectorAll('.reveal')) {
     byId(button.getAttribute('aria-controls')).type = 'password'
     button.setAttribute('aria-pressed', 'false')
@@ -117,7 +173,8 @@ if (view === 'login') {
       await navigator.clipboard.writeText(value)
       if (!backingUp || recovery !== value) return
       reviewed = true
-      byId('copy').querySelector('span').textContent = '已复制'
+      copied = true
+      updateLanguage()
       message('请将恢复码粘贴到密码管理器中保存。', true)
     } catch {
       message('无法自动复制，请点「显示」后手动复制。')

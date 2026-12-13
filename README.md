@@ -1,22 +1,38 @@
-# Yahaha Accounts
+<div align="center">
+  <img src="src/logo.svg" alt="" width="66">
+  <h1>Yahaha Accounts</h1>
+  <p>One sign-in for Battleship, Chess Sprout and Xiangqi Sprout.</p>
+  <p><strong><a href="https://auth.yahaha.net/login">Sign in or register</a></strong> · <a href="#account-recovery">Account recovery</a> · <a href="#connect-an-app">Integrate an app</a> · <a href="#local-development">Run locally</a></p>
+</div>
 
-Yahaha Accounts provides OpenID Connect single sign-on for [Battleship](https://battleship.yahaha.net/), [Chess Sprout](https://chess.yahaha.net/), and [Xiangqi Sprout](https://xiangqi.yahaha.net/). It runs on Cloudflare Workers and D1 using Better Auth and its OAuth Provider plugin.
+![Yahaha Accounts sign-in screen in English with the system dark theme](docs/images/sign-in.png)
 
-## Create or recover an account
+| App | What follows you |
+| --- | --- |
+| [Battleship](https://battleship.yahaha.net/) | Signed-in battle results |
+| [Chess Sprout](https://chess.yahaha.net/) | Linked player profiles, progress and saved games |
+| [Xiangqi Sprout](https://xiangqi.yahaha.net/) | The same linked profiles, with separate Xiangqi lessons and games |
 
-Choose **Sign in** in any of the three apps or open the [account center](https://auth.yahaha.net/login). Select the registration tab to create an account.
+The account center uses your browser language and system appearance by default. Choose English or Simplified Chinese and System, Light or Dark below any form. These choices stay in this browser and can be changed without losing your place.
 
-- Choose a case-insensitive username of 3–32 characters. Start with a letter or digit. The remaining characters can be English letters, digits, hyphens, or underscores.
-- Choose a password of 12–128 characters.
-- Choose **下一步** (Next). The recovery code stays masked until you choose **显示** (Show). You can also use **复制恢复码** (Copy recovery code) without revealing it. Save it in a password manager, check **我已保存恢复码**, then choose **创建账号** (Create account). You can go back to edit the form without changing the pending code.
+## Create an account
 
-There is no email or phone reset. Treat the 40-character recovery code like a password. Only a hash is stored on the server, so you cannot retrieve it from your account later. The code is separate from the chess apps’ save sync codes.
+Open the [account center](https://auth.yahaha.net/login) and select **Sign up**.
 
-If you forget your password, choose **忘记密码？** (Forgot password) on the sign-in page. Enter your username, current recovery code, and new password. Save the replacement recovery code before submitting. Keep the current code until the reset succeeds. A successful reset invalidates the previous code and revokes all sessions at the account center. Each app manages its own local sessions.
+1. Pick a username with 3–32 characters. Start with an English letter or digit. You can also use underscores and hyphens. Sign-in ignores letter case.
+2. Choose a password with 12–128 characters and select **Continue**.
+3. Select **Copy code** to copy the recovery code without revealing it, or **Show** to view it. Save it in a password manager. Select **I saved my recovery code**, then **Create account**.
+
+## Account recovery
+
+> [!IMPORTANT]
+> There is no email or phone reset. Only a hash of the 40-character recovery code is stored on the server. You cannot retrieve the code later. Keep it private and separate from the chess apps' save sync codes.
+
+Select **Forgot password?** on the sign-in screen. Enter your username, current recovery code and new password. Save the replacement code before submitting. A successful reset invalidates the previous code and revokes all sessions at the account center. Each app manages its own sessions.
 
 ## Connect an app
 
-The production issuer is `https://auth.yahaha.net/api/auth`. The [discovery document](https://auth.yahaha.net/api/auth/.well-known/openid-configuration) lists the authorization, token, UserInfo, and signing key endpoints.
+The service runs on Cloudflare Workers and D1 with Better Auth and the OAuth Provider plugin. The production issuer is `https://auth.yahaha.net/api/auth`. The [discovery document](https://auth.yahaha.net/api/auth/.well-known/openid-configuration) lists the authorization, token, UserInfo, and signing key endpoints.
 
 The [client migration](migrations/0002_first_party_clients.sql) registers three first-party public clients. Each uses the authorization code flow with PKCE (`S256`) and the `openid profile` scopes. Use the issuer and subject (`iss`, `sub`) together to identify a user. For the display name, fetch UserInfo and verify that its `sub` matches the ID token. See the [chess integration guide (Chinese)](docs/chess-integration.md) for callback URLs and profile linking.
 

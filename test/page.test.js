@@ -40,3 +40,16 @@ test('only registered client and callback pairs get a destination label', () => 
   params.set('client_id', '<b>Untrusted<\/b>')
   assert.doesNotMatch(page('consent', params), /Untrusted/)
 })
+
+test('preferences are available outside the credential form on every page', () => {
+  for (const view of ['login', 'consent', 'account']) {
+    const html = page(view)
+    assert.ok(
+      html.indexOf('/preferences.js') > 0 &&
+        html.indexOf('/preferences.js') < html.indexOf('/account.css'),
+    )
+    for (const key of ['language', 'theme']) {
+      assert.ok(html.indexOf('data-preference="' + key + '"') > html.indexOf('</form>'))
+    }
+  }
+})
