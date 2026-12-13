@@ -1,17 +1,51 @@
-# Yahaha 账号
+# Yahaha Accounts
 
-海战、国际象棋和中国象棋共用的 OpenID Connect 账号中心。生产 issuer 为 `https://auth.yahaha.net/api/auth`。[棋站接入说明](docs/chess-integration.md)
+Yahaha Accounts provides OpenID Connect single sign-on for [Battleship](https://battleship.yahaha.net/), [Chess Sprout](https://chess.yahaha.net/), and [Xiangqi Sprout](https://xiangqi.yahaha.net/). It runs on Cloudflare Workers and D1 using Better Auth and its OAuth Provider plugin.
 
-## 注册和恢复
+## Create or recover an account
 
-在应用内选择登录，或打开 `https://auth.yahaha.net/login`。用户名为 3–32 位字母、数字、连字符或下划线，首字符为字母或数字，大小写等价。密码为 12–128 个字符。注册时将恢复码保存在密码管理器中。找回账号需要用户名、现有恢复码和新密码，成功后旧恢复码失效，同时吊销账号中心已有会话。第三方应用各自管理其本地会话。
+Choose **Sign in** in any of the three apps or open the [account center](https://auth.yahaha.net/login). Select the registration tab to create an account.
 
-## 开发和部署
+- Choose a case-insensitive username of 3–32 characters. Start with a letter or digit. The remaining characters can be English letters, digits, hyphens, or underscores.
+- Choose a password of 12–128 characters.
+- Save the recovery code in your password manager before you finish registering.
 
-使用 Node.js 22.18 以上版本及 npm。运行 `npm ci --legacy-peer-deps` 后可用 `npm run build` 构建。项目使用 Better Auth、OAuth Provider、Workers 和 D1。D1 绑定为 DB，部署前设置 YAHAHA_ACCOUNTS_D1_ID 为目标 D1 的 ID。执行 `npx cf d1 migrations apply "$YAHAHA_ACCOUNTS_D1_ID"` 按序应用 SQL，本地开发加 `--local`。三个第一方 public client 已在迁移中登记。允许的 scope 为 openid 和 profile。
+If you forget your password, open the account recovery tab. Enter your username, current recovery code, and new password. Save the replacement recovery code before submitting. A successful reset invalidates the previous code and revokes all sessions at the account center. Each app manages its own local sessions.
 
-本地开发将 AUTH_SECRET 和 AUTH_ORIGIN 放在未跟踪的 .dev.vars 中。为 AUTH_SECRET 生成至少 32 字节的密码学安全随机值，AUTH_ORIGIN 填本地开发源。运行 `npm run dev`。线上密钥由 Workers secret 管理，每次普通部署复用已有密钥。发布使用 `npm run deploy`。签名密钥由 JWT 插件生成并保存在账号 D1 中。
+## Connect an app
 
-## 验证
+The production issuer is `https://auth.yahaha.net/api/auth`. The [discovery document](https://auth.yahaha.net/api/auth/.well-known/openid-configuration) lists the authorization, token, UserInfo, and signing key endpoints.
 
-`npm test` 会用内存 SQLite 应用两份迁移，再为三个客户端走授权码、PKCE 和 UserInfo 流程，检查签名、nonce、稳定的 sub 及授权码只能使用一次。`npm audit --omit=dev` 可检查生产依赖的已知安全公告。
+The [client migration](migrations/0002_first_party_clients.sql) registers three first-party public clients. Each uses the authorization code flow with PKCE (`S256`) and the `openid profile` scopes. Use the issuer and subject (`iss`, `sub`) together to identify a user. For the display name, fetch UserInfo and verify that its `sub` matches the ID token. See the [chess integration guide (Chinese)](docs/chess-integration.md) for callback URLs and profile linking.
+
+## Local development
+
+Use Node.js 22.18 or later and npm. Install the locked dependencies with `npm ci --legacy-peer-deps`.
+
+Set `YAHAHA_ACCOUNTS_D1_ID` in your shell to the ID of the D1 database bound as `DB`. In an untracked `.dev.vars` file, set `AUTH_ORIGIN` to your local server origin and `AUTH_SECRET` to a fresh value generated from at least 32 cryptographically random bytes.
+
+Apply the migrations to local storage and start the development server.
+
+```sh
+npx cf d1 migrations apply "$YAHAHA_ACCOUNTS_D1_ID" --local
+npm run dev
+```
+
+## Verification
+
+`npm test` applies both migrations to an in-memory SQLite database and exercises all three clients. It checks PKCE, token signatures, nonce values, the shared subject, UserInfo, and authorization code replay rejection.
+
+```sh
+npm test
+npm run build
+npm audit --omit=dev
+```
+
+## Deployment
+
+Set `YAHAHA_ACCOUNTS_D1_ID` to the target database ID. Store the production `AUTH_SECRET` as a Workers secret and reuse it across deployments. The JWT plugin generates signing keys and stores them in D1.
+
+```sh
+npx cf d1 migrations apply "$YAHAHA_ACCOUNTS_D1_ID"
+npm run deploy
+```
