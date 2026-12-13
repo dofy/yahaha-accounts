@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 68" fill="none">
+  <title>Yahaha</title>
+  <defs>
+    <linearGradient id="gold" x1="0" x2=".85" y1="0" y2="1">
+      <stop stop-color="#fff1c6"/><stop offset=".4" stop-color="#edcc88"/><stop offset=".73" stop-color="#c69a51"/><stop offset="1" stop-color="#ffe3a6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#gold)" d="M32 1C22 6 13 8 2 9v19c0 17 10 30 30 39 20-9 30-22 30-39V9C51 8 42 6 32 1Z"/>
+  <path fill="#0a2242" d="M32 6C23 10 15 12 7 13v15q0 21 25 33 25-12 25-33V13c-8-1-16-3-25-7Z"/>
+  <path fill="#16365e" d="M32 6C23 10 15 12 7 13v15q0 21 25 33Z"/>
+  <path fill="url(#gold)" d="M12 18h11l9 12 9-12h11L36 38v11l-4 3-4-3V38Z"/>
+  <path fill="#ffdfa0" d="m32 12 4 5-4 5-4-5Z"/>
+</svg>

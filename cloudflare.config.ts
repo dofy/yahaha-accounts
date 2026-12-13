@@ -1,5 +1,5 @@
 import { bindings, defineConfig } from 'cf/config'
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   worker: {
     name: 'yahaha-accounts',
     domains: ['auth.yahaha.net'],
@@ -16,6 +16,8 @@ export default defineConfig({
         id: process.env.YAHAHA_ACCOUNTS_D1_ID,
         name: 'yahaha-accounts',
       }),
+      // cf dev reads .dev.vars only for declared secret bindings.
+      ...(mode === 'development' ? { AUTH_ORIGIN: bindings.secret() } : {}),
       AUTH_SECRET: bindings.secret(),
       ATTEMPTS: bindings.rateLimit({
         namespace: '7106531',
@@ -23,4 +25,4 @@ export default defineConfig({
       }),
     },
   },
-})
+}))

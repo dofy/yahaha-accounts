@@ -1,12 +1,10 @@
-import {
-  accountEmail,
-  accountService,
-  digest,
-  usernamePattern,
-} from './auth.js'
+import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
 import { hashPassword } from 'better-auth/crypto'
 import { page } from './page.js'
 import browser from './browser.js?raw'
+import css from './account.css?raw'
+import logo from './logo.svg?raw'
+import engraving from './engraving.svg?raw'
 
 const json = (body, status = 200) => Response.json(body, { status })
 const publicApi = new Set([
@@ -24,27 +22,24 @@ async function handle(request, env) {
   const url = new URL(request.url)
   const origin = env.AUTH_ORIGIN || 'https://auth.yahaha.net'
   const path = url.pathname
-  const auth = accountService(env)
-  if (path === '/account.js')
-    return new Response(browser, {
-      headers: { 'Content-Type': 'text/javascript; charset=utf-8' },
-    })
+  const asset = (body, type) =>
+    new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
+  if (path === '/account.js') return asset(browser, 'text/javascript')
+  if (path === '/account.css') return asset(css, 'text/css')
+  if (path === '/logo.svg' || path === '/favicon.svg' || path === '/favicon.ico')
+    return asset(logo, 'image/svg+xml')
+  if (path === '/engraving.svg') return asset(engraving, 'image/svg+xml')
   if (path === '/login' || path === '/consent')
-    return new Response(page(path === '/consent'), {
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
-    })
+    return asset(page(path.slice(1), url.searchParams), 'text/html')
+  const auth = accountService(env)
   if (path === '/') {
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session) return Response.redirect(origin + '/login', 302)
-    return new Response(
-      '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Yahaha 账号</title><main><h1>Yahaha 账号</h1><p>你已登录，可以回到海战或棋站继续。</p><form action="/account/logout" method="post"><button>退出账号中心</button></form></main></html>',
-      { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
-    )
+    return asset(page('account'), 'text/html')
   }
   if (path.startsWith('/api/auth/') && publicApi.has(path.slice(10)))
     return auth.handler(request)
-  if (!path.startsWith('/account/') || request.method !== 'POST')
-    return json({}, 404)
+  if (!path.startsWith('/account/') || request.method !== 'POST') return json({}, 404)
   if (request.headers.get('Origin') !== origin) return json({}, 403)
   if (path === '/account/logout') {
     const result = await auth.api.signOut({
@@ -114,9 +109,10 @@ async function handle(request, env) {
           owner +
           ')',
       ).bind(password, email, oldHash),
-      env.DB.prepare(
-        'DELETE FROM session WHERE userId IN (' + owner + ')',
-      ).bind(email, oldHash),
+      env.DB.prepare('DELETE FROM session WHERE userId IN (' + owner + ')').bind(
+        email,
+        oldHash,
+      ),
       env.DB.prepare(
         'UPDATE user SET recoveryHash=? WHERE email=? AND recoveryHash=?',
       ).bind(await digest(data.newCode), email, oldHash),
@@ -137,10 +133,11 @@ async function handle(request, env) {
   const headers = new Headers(request.headers)
   headers.delete('content-length')
   const response = await auth.handler(
-    new Request(
-      origin + '/api/auth/' + (register ? 'sign-up/email' : 'sign-in/email'),
-      { method: 'POST', headers, body: JSON.stringify(body) },
-    ),
+    new Request(origin + '/api/auth/' + (register ? 'sign-up/email' : 'sign-in/email'), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+    }),
   )
   if (!response.ok)
     return json(
@@ -161,7 +158,7 @@ export default {
     headers.set('X-Content-Type-Options', 'nosniff')
     headers.set(
       'Content-Security-Policy',
-      "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     )
     return new Response(response.body, { status: response.status, headers })
   },
