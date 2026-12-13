@@ -9,8 +9,10 @@ import {
   validProfile,
 } from './profile.js'
 import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
+import { handleAdmin } from './admin.js'
+import { recoverAccount } from './recovery.js'
+import { readSmallBody } from './request-body.js'
 import { validPasswordLength } from './password.js'
-import { hashPassword } from 'better-auth/crypto'
 import { page } from './page.js'
 import { english } from './messages.js'
 import preferences from './preferences.js?raw'
@@ -19,6 +21,7 @@ import names from './names.js?raw'
 import picker from './ui/picker.js?raw'
 import pickerCss from './ui/picker.css?raw'
 import css from './account.css?raw'
+import adminCss from './admin.css?raw'
 import logo from './logo.svg?raw'
 import engraving from './engraving.svg?raw'
 
@@ -38,6 +41,8 @@ async function handle(request, env) {
   const url = new URL(request.url)
   const origin = env.AUTH_ORIGIN || 'https://auth.yahaha.net'
   const path = url.pathname
+  if (path === '/admin' || path.startsWith('/admin/'))
+    return handleAdmin(request, env, origin, adminCss)
   const asset = (body, type) =>
     new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
   if (path.startsWith('/avatars/')) {
@@ -97,23 +102,11 @@ async function handle(request, env) {
     ).success
   )
     return json({ message: '尝试次数过多，请稍后再试。' }, 429)
-  const reader = request.body?.getReader()
-  if (!reader) return json({}, 400)
-  const chunks = []
-  let length = 0
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    length += value.length
-    if (length > 4096) {
-      await reader.cancel()
-      return json({}, 413)
-    }
-    chunks.push(value)
-  }
+  const raw = await readSmallBody(request)
+  if (raw === null) return json({}, 413)
   let data
   try {
-    data = JSON.parse(await new Blob(chunks).text())
+    data = JSON.parse(raw)
   } catch {
     return json({}, 400)
   }
@@ -147,31 +140,14 @@ async function handle(request, env) {
       data.oldCode === data.newCode
     )
       return json({}, 400)
-    const oldHash = await digest(data.oldCode)
-    const owner = 'SELECT id FROM user WHERE email=? AND recoveryHash=?'
-    if (!(await env.DB.prepare(owner).bind(email, oldHash).first()))
-      return json({ message: '用户名或恢复码有误。' }, 400)
-    const password = await hashPassword(data.password)
-    const result = await env.DB.batch([
-      env.DB.prepare(
-        "UPDATE account SET password=? WHERE providerId='credential' AND userId IN (" +
-          owner +
-          ')',
-      ).bind(password, email, oldHash),
-      env.DB.prepare('DELETE FROM session WHERE userId IN (' + owner + ')').bind(
-        email,
-        oldHash,
-      ),
-      env.DB.prepare(
-        'UPDATE user SET recoveryHash=? WHERE email=? AND recoveryHash=?',
-      ).bind(await digest(data.newCode), email, oldHash),
-    ])
-    return result[2].meta.changes
-      ? json({ ok: true })
-      : json({ message: '恢复码已使用。' }, 400)
+    const result = await recoverAccount(env.DB, email, data.password, data.oldCode, data.newCode)
+    return result === 'ok' ? json({ ok: true }) : json({ message: '用户名或恢复码有误。' }, 400)
   }
   const register = path === '/account/register'
   if (!register && path !== '/account/login') return json({}, 404)
+  if (!register && await env.DB.prepare(
+    'SELECT id FROM user WHERE email=? AND (bannedAt IS NOT NULL OR resetExpiresAt IS NOT NULL)',
+  ).bind(email).first()) return json({ message: '用户名或密码有误。' }, 401)
   if (register) {
     if (!recoveryPattern.test(data.newCode)) return json({}, 400)
     Object.assign(body, {

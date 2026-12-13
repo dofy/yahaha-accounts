@@ -122,7 +122,7 @@ function consent(name) {
   </section>`
 }
 
-const escape = (value) =>
+export const escape = (value) =>
   value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

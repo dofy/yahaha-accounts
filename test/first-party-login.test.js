@@ -8,7 +8,7 @@ import { accountService } from '../src/auth.js'
 test('one account signs into all registered clients with single-use PKCE codes', async () => {
   const db = new DatabaseSync(':memory:')
   try {
-    for (const file of ['0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql']) {
+    for (const file of ['0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql', '0004_account_admin.sql']) {
       db.exec(
         await readFile(
           new URL('../migrations/' + file, import.meta.url),
@@ -46,7 +46,7 @@ test('one account signs into all registered clients with single-use PKCE codes',
       )
     ).json()
     assert.equal(discovery.issuer, issuer)
-    let subject
+    let subject, accessToken
     for (const [client, site] of [
       ['battleship', 'battleship'],
       ['chess-sprout', 'chess'],
@@ -95,6 +95,7 @@ test('one account signs into all registered clients with single-use PKCE codes',
         )
       const tokens = await (await exchange()).json()
       assert.ok(tokens.id_token)
+      accessToken = tokens.access_token
       const [header, body, signature] = tokens.id_token.split('.')
       const { alg, kid } = JSON.parse(Buffer.from(header, 'base64url'))
       assert.equal(alg, 'ES256')
@@ -136,6 +137,11 @@ test('one account signs into all registered clients with single-use PKCE codes',
       assert.equal(profile.picture, 'https://auth.yahaha.net/avatars/2.svg')
       assert.equal((await exchange()).status, 400)
     }
+    db.prepare('UPDATE user SET bannedAt=? WHERE id=?').run(Date.now(), subject)
+    const revoked = await auth.handler(new Request(discovery.userinfo_endpoint, {
+      headers: { Authorization: 'Bearer ' + accessToken },
+    }))
+    assert.equal(revoked.ok, false)
   } finally {
     db.close()
   }
