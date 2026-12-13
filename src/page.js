@@ -24,6 +24,29 @@ function reveal(id, name) {
   </button>`
 }
 
+function picker(key, label, options) {
+  const list = 'pick-' + key
+  return `<div class="picker">
+    <button type="button" class="pick-trigger" role="combobox" aria-expanded="false"
+      aria-controls="${list}" aria-label="${label}" aria-haspopup="listbox" data-preference="${key}">
+      ${icon(key)}<span class="pick-text"></span>
+      <span class="pick-chevron">${icon('down')}</span>
+    </button>
+    <div id="${list}" class="pick-menu" role="listbox" aria-label="${label}" popover="manual" hidden>
+    ${options
+      .map(
+        ([
+          value,
+          name,
+        ]) => `<div role="option" id="${list}-${value}" data-value="${value}" aria-selected="false">
+        <span class="pick-text">${name}</span><span class="pick-check">${icon('check')}</span>
+      </div>`,
+      )
+      .join('')}
+    </div>
+  </div>`
+}
+
 function credentials() {
   return `<div id="credentials">
     <nav aria-label="账号操作">
@@ -72,7 +95,7 @@ function credentials() {
       </div>
     </div>
     <p id="replacement" class="note" hidden>重设成功后，原恢复码才会失效。请先保存这份新码。</p>
-    <label class="saved"><input name="saved" type="checkbox" disabled>我已保存恢复码</label>
+    <label class="saved"><input name="saved" type="checkbox" disabled><span class="check-box">${icon('check')}</span>我已保存恢复码</label>
   </section>
   <button class="primary" id="submit" type="submit">
     <span data-action="login">${icon('login')}登录</span>
@@ -108,16 +131,11 @@ function signedIn() {
 export function page(view, params = new URLSearchParams()) {
   const app = apps.find(
     ([id, , , href]) =>
-      id === params.get('client_id') &&
-      href + 'auth/callback' === params.get('redirect_uri'),
+      id === params.get('client_id') && href + 'auth/callback' === params.get('redirect_uri'),
   )
   const title = { login: '登录', consent: '授权登录', account: '已登录' }[view]
   const contents =
-    view === 'account'
-      ? signedIn()
-      : view === 'consent'
-        ? consent(app?.[1])
-        : credentials()
+    view === 'account' ? signedIn() : view === 'consent' ? consent(app?.[1]) : credentials()
   // All content comes from the local app registry, never from untrusted query text.
   return `<!doctype html>
 <html lang="zh-CN">
@@ -129,7 +147,7 @@ export function page(view, params = new URLSearchParams()) {
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <script src="/preferences.js"></script>
   <link rel="stylesheet" href="/account.css">
-  <script src="/account.js" defer></script>
+  <script src="/account.js" type="module"></script>
 </head>
 <body>
   <main>
@@ -143,12 +161,16 @@ export function page(view, params = new URLSearchParams()) {
       ${view === 'login' && !app ? destinations(false) : ''}
     </div>
     <div class="preferences">
-      <label>${icon('language')}<select data-preference="language" aria-label="语言">
-        <option value="auto">自动</option><option value="zh">中文</option><option value="en">English</option>
-      </select></label>
-      <label>${icon('theme')}<select data-preference="theme" aria-label="外观">
-        <option value="auto">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option>
-      </select></label>
+      ${picker('language', '语言', [
+        ['auto', '自动'],
+        ['zh', '中文'],
+        ['en', 'English'],
+      ])}
+      ${picker('theme', '外观', [
+        ['auto', '跟随系统'],
+        ['light', '浅色'],
+        ['dark', '深色'],
+      ])}
     </div>
   </main>
 </body>
