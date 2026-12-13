@@ -1,4 +1,6 @@
 import { icon } from './icons.js'
+import { passwordHint } from './messages.js'
+import { minPasswordLength, maxPasswordLength } from './password.js'
 
 const apps = [
   ['battleship', '海战', 'ship', 'https://battleship.yahaha.net/'],
@@ -77,7 +79,7 @@ function credentials() {
         <button type="button" data-mode="recover" class="text">${icon('key')}忘记密码？</button>
       </div>
       <div class="control">${icon('lock')}
-        <input id="password" type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="请输入密码">
+        <input id="password" type="password" name="password" autocomplete="current-password" required minlength="${minPasswordLength}" maxlength="${maxPasswordLength}" data-hint="${passwordHint}" placeholder="请输入密码">
         ${reveal('password', '密码')}
       </div>
     </div>

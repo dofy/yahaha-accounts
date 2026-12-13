@@ -20,7 +20,7 @@ The account center uses your browser language and system appearance by default. 
 Open the [account center](https://auth.yahaha.net/login) and select **Sign up**.
 
 1. Pick a username with 3–32 characters. Start with an English letter or digit. You can also use underscores and hyphens. Sign-in ignores letter case.
-2. Choose a password with 12–128 characters and select **Continue**.
+2. Choose a unique password with 6–128 characters and select **Continue**.
 3. Select **Copy code** to copy the recovery code without revealing it, or **Show** to view it. Save it in a password manager. Select **I saved my recovery code**, then **Create account**.
 
 ## Account recovery
