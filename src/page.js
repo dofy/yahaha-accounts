@@ -1,6 +1,147 @@
-export function page(consent = false) {
-  const fields = consent
-    ? `<h1>授权登录</h1><p>允许这个棋类或海战应用获取你的账号标识和昵称。</p><button name="allow" value="yes">允许</button><button name="allow" value="no">取消</button>`
-    : `<h1>Yahaha 账号</h1><p>海战 · 国际象棋 · 中国象棋</p><nav><button type="button" data-mode="login">登录</button><button type="button" data-mode="register">注册</button><button type="button" data-mode="recover">找回账号</button></nav><label>用户名<input name="username" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9_\\-]{2,31}" placeholder="3–32 位字母、数字、下划线或连字符"></label><label id="passwordLabel">密码<input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="128" required></label><label id="old" hidden>原恢复码<input name="oldCode" autocomplete="off"></label><section id="backup" hidden><label>新恢复码<input name="newCode" readonly></label><small>请把恢复码保存到密码管理器。忘记密码时需要它。</small><label><input name="saved" type="checkbox">我已保存恢复码</label></section><button id="submit">登录</button>`
-  return `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yahaha 账号</title><style>*{box-sizing:border-box}body{margin:0;background:#101b23;color:#e8eff0;font:16px system-ui;display:grid;min-height:100svh;place-items:center}main{width:min(92vw,430px);padding:32px;background:#172630;border:1px solid #39515d;border-radius:15px}h1{margin:0}p,small{color:#b8c9cf}label{display:block;margin:16px 0}input:not([type=checkbox]){width:100%;margin-top:5px;padding:11px;border-radius:6px;border:1px solid #738690;font:inherit}button{font:inherit;padding:9px 13px;margin:4px;border-radius:6px;cursor:pointer;background:#c8edeb;border:0;color:#183038}nav button{background:#2c424f;color:#e9f0f3}button:disabled{opacity:.5}output{display:block;margin-top:12px;color:#ffca99;white-space:pre-wrap}</style><main><form>${fields}<output role="status"></output></form></main><script src="/account.js" defer></script></html>`
+import { icon } from './icons.js'
+
+const apps = [
+  ['battleship', '海战', 'ship', 'https://battleship.yahaha.net/'],
+  ['chess-sprout', '国际象棋', 'knight', 'https://chess.yahaha.net/'],
+  ['xiangqi-sprout', '中国象棋', 'xiangqi', 'https://xiangqi.yahaha.net/'],
+]
+
+function destinations(linked) {
+  return `<div class="services">
+    <p>${linked ? '选择应用' : '支持以下应用'}</p>
+    <div>${apps
+      .map(([, name, mark, href]) => {
+        const text = icon(mark) + name
+        return linked ? `<a href="${href}">${text}</a>` : `<span>${text}</span>`
+      })
+      .join('')}</div>
+  </div>`
+}
+
+function reveal(id, name) {
+  return `<button class="reveal" type="button" aria-controls="${id}" aria-label="显示${name}" aria-pressed="false">
+    ${icon('eye')}${icon('hidden')}
+  </button>`
+}
+
+function credentials() {
+  return `<div id="credentials">
+    <nav aria-label="账号操作">
+      <button type="button" data-mode="login" aria-pressed="true">${icon('login')}登录</button>
+      <button type="button" data-mode="register" aria-pressed="false">${icon('register')}注册</button>
+    </nav>
+    <div id="reset" hidden>
+      <h2>重设密码</h2>
+      <p>请使用上次保存的恢复码验证身份。</p>
+    </div>
+    <div class="field">
+      <label for="username">用户名</label>
+      <div class="control">${icon('user')}
+        <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]{2,31}" placeholder="请输入用户名">
+      </div>
+      <small id="usernameRule" hidden>3–32 位，英文字母或数字开头，可含 _ 和 -。</small>
+    </div>
+    <div class="field" id="old" hidden>
+      <label for="oldCode">原恢复码</label>
+      <div class="control">${icon('key')}
+        <input type="password" name="oldCode" id="oldCode" autocomplete="off" spellcheck="false" placeholder="粘贴已保存的恢复码" disabled>
+        ${reveal('oldCode', '原恢复码')}
+      </div>
+    </div>
+    <div class="field">
+      <div class="line">
+        <label for="password" id="passwordLabel">密码</label>
+        <button type="button" data-mode="recover" class="text">${icon('key')}忘记密码？</button>
+      </div>
+      <div class="control">${icon('lock')}
+        <input id="password" type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="请输入密码">
+        ${reveal('password', '密码')}
+      </div>
+    </div>
+    <p id="explain" class="note" hidden>下一步请保存恢复码，忘记密码时会用到。</p>
+  </div>
+  <section id="backup" hidden>
+    <h2 tabindex="-1">保存恢复码</h2>
+    <p>忘记密码时，用用户名和恢复码重设密码。请存入密码管理器，不要发给他人。</p>
+    <div class="vault">
+      <strong>${icon('key')}<span id="codeTitle">账号恢复码</span></strong>
+      <code id="code" aria-label="恢复码已隐藏"></code>
+      <div class="actions">
+        <button type="button" id="show" aria-controls="code" aria-pressed="false">${icon('eye')}${icon('hidden')}<span>显示</span></button>
+        <button type="button" id="copy">${icon('copy')}<span>复制恢复码</span></button>
+      </div>
+    </div>
+    <p id="replacement" class="note" hidden>重设成功后，原恢复码才会失效。请先保存这份新码。</p>
+    <label class="saved"><input name="saved" type="checkbox" disabled>我已保存恢复码</label>
+  </section>
+  <button class="primary" id="submit" type="submit">
+    <span data-action="login">${icon('login')}登录</span>
+    <span data-action="next" hidden>${icon('shield')}下一步</span>
+    <span data-action="register" hidden>${icon('register')}创建账号</span>
+    <span data-action="recover" hidden>${icon('check')}确认重设密码</span>
+  </button>
+  <button type="button" class="text back" id="back" hidden>${icon('back')}<span>返回登录</span></button>`
+}
+
+function consent(name) {
+  return `<section class="summary">
+    <div class="seal">${icon('shield')}</div>
+    <h2>授权登录</h2>
+    <p>允许${name || '此应用'}获取你的 Yahaha 账号标识和昵称？</p>
+    <div class="actions">
+      <button name="allow" value="no">${icon('cancel')}取消</button>
+      <button name="allow" value="yes" class="primary">${icon('check')}允许</button>
+    </div>
+  </section>`
+}
+
+function signedIn() {
+  return `<section class="summary">
+    <div class="seal">${icon('shield')}</div>
+    <h2>已登录 Yahaha</h2>
+    <p>退出账号中心后，已登录的应用需单独退出。</p>
+    ${destinations(true)}
+    <button class="secondary" type="submit">${icon('logout')}退出账号中心</button>
+  </section>`
+}
+
+export function page(view, params = new URLSearchParams()) {
+  const app = apps.find(
+    ([id, , , href]) =>
+      id === params.get('client_id') &&
+      href + 'auth/callback' === params.get('redirect_uri'),
+  )
+  const title = { login: '登录', consent: '授权登录', account: '已登录' }[view]
+  const contents =
+    view === 'account'
+      ? signedIn()
+      : view === 'consent'
+        ? consent(app?.[1])
+        : credentials()
+  // All content comes from the local app registry, never from untrusted query text.
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#081c36">
+  <title>${title} · Yahaha 账号中心</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/account.css">
+  <script src="/account.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1><img src="/logo.svg" width="52" height="55" alt=""><span>Yahaha</span>账号中心</h1>
+    <div class="panel">
+      ${view === 'login' && app ? `<p class="destination">${icon(app[2])}登录后返回${app[1]}</p>` : ''}
+      <form data-view="${view}" method="post" action="${view === 'account' ? '/account/logout' : '/login'}">
+        ${contents}
+        <output role="status" aria-live="polite"></output>
+      </form>
+      ${view === 'login' && !app ? destinations(false) : ''}
+    </div>
+  </main>
+</body>
+</html>`
 }

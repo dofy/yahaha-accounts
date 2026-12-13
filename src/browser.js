@@ -1,84 +1,221 @@
 const form = document.querySelector('form')
-const output = document.querySelector('output')
+const output = form.querySelector('output')
+const view = form.dataset.view
 const oauth = new URLSearchParams(location.search)
-let mode = 'login'
+const byId = (id) => document.getElementById(id)
 const freshCode = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('')
-function select(next) {
-  mode = next
-  const backup = next !== 'login'
-  document.querySelector('#backup').hidden = !backup
-  document.querySelector('#old').hidden = next !== 'recover'
-  form.oldCode.required = next === 'recover'
+
+let mode = 'login'
+let recovery = ''
+let backingUp = false
+let reviewed = false
+let pending = false
+
+function message(text, ok = false) {
+  output.classList.toggle('success', ok)
+  output.textContent = text
+}
+
+function revealCode(show) {
+  const code = byId('code')
+  code.textContent = show ? recovery : '•••• •••• •••• ••••'
+  if (show) {
+    reviewed = true
+    code.removeAttribute('aria-label')
+  } else code.setAttribute('aria-label', '恢复码已隐藏')
+  const button = byId('show')
+  button.setAttribute('aria-pressed', String(show))
+  button.querySelector('span').textContent = show ? '隐藏' : '显示'
+}
+
+function showStep(backup) {
+  backingUp = backup
+  reviewed = false
+  const login = mode === 'login'
+  const reset = mode === 'recover'
+  const action = backup || login ? mode : 'next'
+  document.title =
+    (backup ? '保存恢复码' : login ? '登录' : reset ? '重设密码' : '注册') +
+    ' · Yahaha 账号中心'
+  byId('credentials').hidden = backup
+  byId('backup').hidden = !backup
+  byId('back').hidden = !reset && !backup
+  byId('back').querySelector('span').textContent = backup ? '返回修改' : '返回登录'
+  byId('codeTitle').textContent = reset ? '新恢复码' : '账号恢复码'
+  byId('replacement').hidden = !reset
+  form.saved.disabled = !backup
   form.saved.required = backup
   form.saved.checked = false
-  form.newCode.value = backup ? freshCode() : ''
-  form.password.autocomplete = backup ? 'new-password' : 'current-password'
-  document.querySelector('#submit').textContent = {
-    login: '登录',
-    register: '创建账号',
-    recover: '重设密码',
-  }[next]
-  output.textContent = ''
+  byId('copy').querySelector('span').textContent = '复制恢复码'
+  revealCode(false)
+  for (const item of form.querySelectorAll('[data-action]'))
+    item.hidden = item.dataset.action !== action
+  message('')
+  if (backup) byId('backup').querySelector('h2').focus()
 }
-document
-  .querySelectorAll('[data-mode]')
-  .forEach((button) => (button.onclick = () => select(button.dataset.mode)))
+
+function select(next) {
+  if (pending || mode === next) return
+  mode = next
+  recovery = ''
+  const reset = mode === 'recover'
+  const login = mode === 'login'
+  form.querySelector('nav').hidden = reset
+  for (const button of form.querySelectorAll('nav button'))
+    button.setAttribute('aria-pressed', String(button.dataset.mode === mode))
+  form.querySelector('[data-mode="recover"]').hidden = !login
+  byId('reset').hidden = !reset
+  byId('usernameRule').hidden = mode !== 'register'
+  byId('old').hidden = !reset
+  byId('explain').hidden = mode !== 'register'
+  form.oldCode.disabled = !reset
+  form.oldCode.required = reset
+  form.oldCode.value = form.password.value = ''
+  form.password.autocomplete = login ? 'current-password' : 'new-password'
+  form.password.placeholder = login ? '请输入密码' : '请设置 12–128 位密码'
+  byId('passwordLabel').textContent = reset ? '新密码' : '密码'
+  for (const button of form.querySelectorAll('.reveal')) {
+    byId(button.getAttribute('aria-controls')).type = 'password'
+    button.setAttribute('aria-pressed', 'false')
+  }
+  showStep(false)
+  if (reset) form.username.focus()
+}
+
+if (view === 'login') {
+  for (const button of form.querySelectorAll('[data-mode]'))
+    button.onclick = () => select(button.dataset.mode)
+  for (const button of form.querySelectorAll('.reveal')) {
+    button.onclick = () => {
+      const field = byId(button.getAttribute('aria-controls'))
+      const show = field.type === 'password'
+      field.type = show ? 'text' : 'password'
+      button.setAttribute('aria-pressed', String(show))
+    }
+  }
+  byId('back').onclick = () => {
+    if (backingUp) showStep(false)
+    else select('login')
+    form.username.focus()
+  }
+  form.saved.onchange = () => {
+    if (form.saved.checked && !reviewed) {
+      form.saved.checked = false
+      message('请先显示或复制恢复码，保存后再勾选。')
+    }
+  }
+  byId('show').onclick = () => {
+    message('')
+    revealCode(byId('show').getAttribute('aria-pressed') !== 'true')
+  }
+  byId('copy').onclick = async () => {
+    try {
+      const value = recovery
+      await navigator.clipboard.writeText(value)
+      if (!backingUp || recovery !== value) return
+      reviewed = true
+      byId('copy').querySelector('span').textContent = '已复制'
+      message('请将恢复码粘贴到密码管理器中保存。', true)
+    } catch {
+      message('无法自动复制，请点「显示」后手动复制。')
+    }
+  }
+}
+
+function resume() {
+  if (!oauth.has('client_id')) return location.assign('/')
+  const params = new URLSearchParams()
+  for (const name of [
+    'client_id',
+    'redirect_uri',
+    'response_type',
+    'scope',
+    'state',
+    'nonce',
+    'code_challenge',
+    'code_challenge_method',
+    'response_mode',
+  ]) {
+    if (oauth.has(name)) params.set(name, oauth.get(name))
+  }
+  location.assign('/api/auth/oauth2/authorize?' + params)
+}
+
 form.onsubmit = async (event) => {
   event.preventDefault()
-  const button = event.submitter
-  button.disabled = true
+  if (pending) return
+  if (view === 'login' && mode !== 'login' && !backingUp) {
+    if (mode === 'recover') {
+      form.oldCode.value = form.oldCode.value.trim().toLowerCase()
+      if (!/^[a-f0-9]{40}$/.test(form.oldCode.value)) {
+        message('请填写完整的 40 位原恢复码。')
+        form.oldCode.focus()
+        return
+      }
+    }
+    recovery ||= freshCode()
+    showStep(true)
+    return
+  }
+  message('')
+  if (backingUp && (!reviewed || !form.saved.checked)) {
+    message('请先显示或复制恢复码，保存后再勾选。')
+    return
+  }
+  pending = true
+  form.setAttribute('aria-busy', 'true')
+  form.inert = true
   try {
-    const consent = location.pathname === '/consent'
+    if (view === 'account') {
+      // A native no-referrer form posts Origin: null. Fetch preserves the same-origin check.
+      const res = await fetch('/account/logout', { method: 'POST' })
+      if (!res.ok) throw Error('退出未完成，请重试。')
+      location.replace('/login')
+      return
+    }
+    const consent = view === 'consent'
     const body = consent
-      ? { accept: button.value === 'yes', oauth_query: oauth.toString() }
+      ? { accept: event.submitter?.value === 'yes', oauth_query: oauth.toString() }
       : {
           username: form.username.value.trim(),
           password: form.password.value,
-          oldCode: form.oldCode.value,
-          newCode: form.newCode.value,
+          ...(mode === 'recover' && { oldCode: form.oldCode.value }),
+          ...(backingUp && { newCode: recovery }),
         }
-    const res = await fetch(
-      consent ? '/api/auth/oauth2/consent' : '/account/' + mode,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      },
-    )
+    const res = await fetch(consent ? '/api/auth/oauth2/consent' : '/account/' + mode, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
     const data = await res.json()
-    if (!res.ok) throw Error(data.message || '请求失败，请稍后重试')
-    if (consent && data.url) {
-      location.assign(data.url)
+    if (!res.ok) {
+      if (backingUp && res.status === 400) showStep(false)
+      message(data.message || '提交失败，请检查输入后重试。')
       return
     }
+    if (consent) {
+      if (data.url) location.assign(data.url)
+      else message('授权未完成，请返回应用重试。')
+      return
+    }
+    recovery = ''
+    revealCode(false)
+    form.password.value = form.oldCode.value = ''
     if (mode === 'recover') {
+      pending = false
       select('login')
-      output.textContent = '密码已重设，请重新登录。'
+      message('密码已重设，原恢复码已失效。请用新密码登录。', true)
       return
     }
-    if (oauth.has('client_id')) {
-      const params = new URLSearchParams()
-      for (const name of [
-        'client_id',
-        'redirect_uri',
-        'response_type',
-        'scope',
-        'state',
-        'nonce',
-        'code_challenge',
-        'code_challenge_method',
-        'response_mode',
-      ]) {
-        if (oauth.has(name)) params.set(name, oauth.get(name))
-      }
-      location.assign('/api/auth/oauth2/authorize?' + params)
-    } else location.assign('/')
-  } catch (error) {
-    output.textContent = error.message
+    resume()
+  } catch {
+    message('无法连接账号中心，请检查网络后重试。')
   } finally {
-    button.disabled = false
+    pending = false
+    form.inert = false
+    form.removeAttribute('aria-busy')
   }
 }

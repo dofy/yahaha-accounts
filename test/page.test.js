@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { page } from '../src/page.js'
+
+test('all account views use the shared identity and labelled icon buttons', () => {
+  for (const view of ['login', 'account', 'consent']) {
+    const html = page(view)
+    assert.match(html, /rel="icon"[^>]*href="\/favicon.svg"/)
+    assert.match(html, /src="\/logo.svg"/)
+    assert.match(html, /href="\/account.css"/)
+    for (const [, attrs, inner] of html.matchAll(
+      /<button\b([^>]*)>([\s\S]*?)<\/button>/g,
+    )) {
+      assert.match(inner, /<svg[^>]*aria-hidden="true"/)
+      assert.ok(attrs.includes('aria-label=') || inner.replace(/<[^>]*>/g, '').trim())
+    }
+    if (view !== 'login') assert.doesNotMatch(html, /name="password"|name="oldCode"/)
+  }
+})
+
+test('credentials start without recovery fields and use the correct autocomplete hints', () => {
+  const html = page('login')
+  assert.match(html, /id="old" hidden/)
+  assert.match(html, /name="oldCode"[^>]*disabled/)
+  assert.match(html, /id="backup" hidden/)
+  assert.match(html, /name="saved"[^>]*disabled/)
+  assert.match(html, /autocomplete="current-password"/)
+  assert.doesNotMatch(html, /name="newCode"/)
+})
+
+test('only registered client and callback pairs get a destination label', () => {
+  const params = new URLSearchParams({
+    client_id: 'xiangqi-sprout',
+    redirect_uri: 'https://xiangqi.yahaha.net/auth/callback',
+  })
+  assert.match(page('login', params), /登录后返回中国象棋/)
+  assert.match(page('consent', params), /允许中国象棋获取/)
+  params.set('redirect_uri', 'https://elsewhere.example/callback')
+  assert.doesNotMatch(page('login', params), /登录后返回|elsewhere.example/)
+  params.set('client_id', '<b>Untrusted<\/b>')
+  assert.doesNotMatch(page('consent', params), /Untrusted/)
+})

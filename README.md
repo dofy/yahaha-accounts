@@ -8,9 +8,11 @@ Choose **Sign in** in any of the three apps or open the [account center](https:/
 
 - Choose a case-insensitive username of 3–32 characters. Start with a letter or digit. The remaining characters can be English letters, digits, hyphens, or underscores.
 - Choose a password of 12–128 characters.
-- Save the recovery code in your password manager before you finish registering.
+- Choose **下一步** (Next). The recovery code stays masked until you choose **显示** (Show). You can also use **复制恢复码** (Copy recovery code) without revealing it. Save it in a password manager, check **我已保存恢复码**, then choose **创建账号** (Create account). You can go back to edit the form without changing the pending code.
 
-If you forget your password, open the account recovery tab. Enter your username, current recovery code, and new password. Save the replacement recovery code before submitting. A successful reset invalidates the previous code and revokes all sessions at the account center. Each app manages its own local sessions.
+There is no email or phone reset. Treat the 40-character recovery code like a password. Only a hash is stored on the server, so you cannot retrieve it from your account later. The code is separate from the chess apps’ save sync codes.
+
+If you forget your password, choose **忘记密码？** (Forgot password) on the sign-in page. Enter your username, current recovery code, and new password. Save the replacement recovery code before submitting. Keep the current code until the reset succeeds. A successful reset invalidates the previous code and revokes all sessions at the account center. Each app manages its own local sessions.
 
 ## Connect an app
 
@@ -22,7 +24,7 @@ The [client migration](migrations/0002_first_party_clients.sql) registers three 
 
 Use Node.js 22.18 or later and npm. Install the locked dependencies with `npm ci --legacy-peer-deps`.
 
-Set `YAHAHA_ACCOUNTS_D1_ID` in your shell to the ID of the D1 database bound as `DB`. In an untracked `.dev.vars` file, set `AUTH_ORIGIN` to your local server origin and `AUTH_SECRET` to a fresh value generated from at least 32 cryptographically random bytes.
+Set `YAHAHA_ACCOUNTS_D1_ID` in your shell to the ID of the D1 database bound as `DB`. In an untracked `.dev.vars` file, set `AUTH_ORIGIN` to the exact local origin printed by the dev server (including the port) and `AUTH_SECRET` to a fresh value generated from at least 32 cryptographically random bytes.
 
 Apply the migrations to local storage and start the development server.
 
@@ -33,7 +35,7 @@ npm run dev
 
 ## Verification
 
-`npm test` applies both migrations to an in-memory SQLite database and exercises all three clients. It checks PKCE, token signatures, nonce values, the shared subject, UserInfo, and authorization code replay rejection.
+`npm test` applies both migrations to an in-memory SQLite database and exercises all three clients. It checks PKCE, token signatures, nonce values, the shared subject, UserInfo, and authorization code replay rejection. The page tests check the shared branding, icon labels, hidden recovery fields, and registered callback labels.
 
 ```sh
 npm test

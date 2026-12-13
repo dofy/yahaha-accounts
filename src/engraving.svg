@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 900" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="ink">
+      <stop stop-color="#7badd9" stop-opacity=".4"/>
+      <stop offset=".27" stop-color="#6aa8da" stop-opacity=".16"/>
+      <stop offset=".5" stop-color="#6192bc" stop-opacity=".04"/>
+      <stop offset=".73" stop-color="#6aa8da" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#7badd9" stop-opacity=".4"/>
+    </linearGradient>
+    <path id="curve" d="M-620 337Q-423 257 -120 205C184 153 275 681 665 670S1210 193 1560 360Q1910 527 2070 400"/>
+    <g id="ribbon">
+      <use xlink:href="#curve"/>
+      <use xlink:href="#curve" transform="rotate(-.54 739 760)"/>
+      <use xlink:href="#curve" transform="rotate(-1.08 739 760)"/>
+      <use xlink:href="#curve" transform="rotate(-1.62 739 760)"/>
+      <use xlink:href="#curve" transform="rotate(-2.16 739 760)"/>
+    </g>
+    <g id="wave">
+      <use xlink:href="#ribbon"/>
+      <use xlink:href="#ribbon" transform="rotate(-2.7 739 760)"/>
+      <use xlink:href="#ribbon" transform="rotate(-5.4 739 760)"/>
+      <use xlink:href="#ribbon" transform="rotate(-8.1 739 760)"/>
+      <use xlink:href="#ribbon" transform="rotate(-10.8 739 760)"/>
+      <use xlink:href="#ribbon" transform="rotate(-13.5 739 760)"/>
+      <use xlink:href="#ribbon" transform="rotate(-16.2 739 760)"/>
+      <use xlink:href="#ribbon" transform="rotate(-18.9 739 760)"/>
+    </g>
+  </defs>
+  <g stroke="url(#ink)" stroke-width=".75">
+    <use xlink:href="#wave" transform="translate(0 90)"/>
+    <use xlink:href="#wave" transform="translate(1440 1090) scale(-1 -1)" opacity=".68"/>
+    <use xlink:href="#wave" transform="translate(1440 361) scale(-1 .82)" opacity=".62"/>
+  </g>
+  <g stroke="#ddb776" stroke-width=".85">
+    <use xlink:href="#curve" transform="translate(0 70)" opacity=".68"/>
+    <use xlink:href="#curve" transform="translate(0 76)" opacity=".26"/>
+    <use xlink:href="#curve" transform="translate(1440 373) scale(-1 .82)" opacity=".55"/>
+  </g>
+</svg>
