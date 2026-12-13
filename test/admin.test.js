@@ -88,12 +88,21 @@ test('the admin routes require the correct signed Access identity and same-origi
   assert.match(page, /&lt;img onerror=alert\(1\)&gt;/)
   assert.doesNotMatch(page, /<img onerror=/)
   assert.equal((await request('/admin?tab=reports', session)).status, 200)
-  const post = (origin, action) => request('/admin/action', session, {
+  const confirm = await request('/admin?user=sample&action=reset', session)
+  assert.equal(confirm.headers.get('Referrer-Policy'), 'same-origin')
+  const details = await request('/admin?user=sample', session)
+  assert.equal(details.headers.get('Referrer-Policy'), null)
+  const post = (source, action) => request('/admin/action', session, {
     method: 'POST',
-    headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      ...(source === undefined ? {} : { Origin: source }),
+    },
     body: new URLSearchParams({ user: 'sample', action }),
   })
   assert.equal((await post('https://different.example.test', 'ban')).status, 403)
+  assert.equal((await post('null', 'reset')).status, 403)
+  assert.equal((await post(undefined, 'reset')).status, 403)
   assert.equal((await post(origin, 'ban')).status, 303)
   assert.equal((await post(origin, 'reset')).status, 409)
   assert.equal((await post(origin, 'unban')).status, 303)

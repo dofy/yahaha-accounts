@@ -180,7 +180,7 @@ export default {
     const response = await handle(request, env)
     const headers = new Headers(response.headers)
     headers.set('Cache-Control', 'no-store')
-    headers.set('Referrer-Policy', 'no-referrer')
+    if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'no-referrer')
     headers.set('X-Content-Type-Options', 'nosniff')
     headers.set(
       'Content-Security-Policy',
