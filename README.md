@@ -43,6 +43,12 @@ npm audit --omit=dev
 
 ## Deployment
 
+Open a pull request against `main`. GitHub Actions runs the login tests, builds the Worker and checks the deployment with a placeholder D1 ID. You can merge your own pull request without another review. Direct pushes to `main` are blocked.
+
+After a merge, Cloudflare Workers Builds runs `npm ci --legacy-peer-deps`, `npm test` and `npm run build`. Only a successful build proceeds to `npx --no-install cf deploy --prebuilt`. Other branches do not deploy. Keep `YAHAHA_ACCOUNTS_D1_ID` in the production build settings and `AUTH_SECRET` in the Worker runtime. Apply production D1 migrations separately.
+
+### Manual deployment
+
 Set `YAHAHA_ACCOUNTS_D1_ID` to the target database ID. Store the production `AUTH_SECRET` as a Workers secret and reuse it across deployments. The JWT plugin generates signing keys and stores them in D1.
 
 ```sh
