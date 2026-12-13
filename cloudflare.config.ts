@@ -1,9 +1,10 @@
-import { bindings, defineConfig } from 'cf/config'
+import { bindings, defineConfig, exports } from 'cf/config'
 export default defineConfig(({ mode }) => ({
   worker: {
     name: 'yahaha-accounts',
     domains: ['auth.yahaha.net'],
     entrypoint: './src/index.js',
+    exports: { ChessProfiles: exports.worker() },
     compatibilityDate: '2026-12-13',
     compatibilityFlags: ['nodejs_compat'],
     observability: {
