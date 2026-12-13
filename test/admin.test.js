@@ -7,6 +7,7 @@ import test from 'node:test'
 import { accountReport, changeAccount, userPage } from '../src/admin-data.js'
 import { handleAdmin } from '../src/admin.js'
 import { accountService, digest } from '../src/auth.js'
+import { gameSessionAllowed } from '../src/game-sessions.js'
 import { recoverAccount } from '../src/recovery.js'
 
 const origin = 'https://auth.example.test'
@@ -25,7 +26,8 @@ async function database(t) {
   const sqlite = new DatabaseSync(':memory:')
   t.after(() => sqlite.close())
   for (const migration of [
-    '0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql', '0004_account_admin.sql',
+    '0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql',
+    '0004_account_admin.sql', '0005_game_session_revocation.sql',
   ]) sqlite.exec(await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8'))
   const db = {
     prepare(sql) {
@@ -148,6 +150,31 @@ test('user search escapes wildcard characters and paginates equal registration t
   const next = second.users[0]
   const returned = await userPage(db, { q: '', status: 'all', after: [next.registered, next.id] })
   assert.deepEqual(returned.users, first.users)
+})
+
+test('game sessions stay revoked after unban and after password recovery', async (t) => {
+  const { db, sqlite } = await database(t)
+  user(sqlite, 'captain', 'captain', 'Captain')
+  user(sqlite, 'guest', 'guest', 'Another account')
+  const original = Date.now() - 1000
+  assert.equal(await gameSessionAllowed(db, 'captain', original), true)
+  await changeAccount(db, 'captain', auditor, 'ban')
+  const cutoff = () => sqlite.prepare('SELECT gameSessionsRevokedAt AS stamp FROM user WHERE id=?')
+    .get('captain').stamp
+  const afterBan = cutoff() + 1
+  assert.equal(await gameSessionAllowed(db, 'captain', afterBan), false)
+  await changeAccount(db, 'captain', auditor, 'unban')
+  assert.equal(await gameSessionAllowed(db, 'captain', original), false)
+  assert.equal(await gameSessionAllowed(db, 'captain', afterBan), true)
+  const { resetCode } = await changeAccount(db, 'captain', auditor, 'reset')
+  assert.equal(await gameSessionAllowed(db, 'captain', cutoff() + 1), false)
+  const replacement = randomBytes(20).toString('hex')
+  assert.equal(await recoverAccount(db, 'captain@users.yahaha.invalid', randomBytes(24).toString('hex'), resetCode, replacement), 'ok')
+  assert.equal(await gameSessionAllowed(db, 'captain', original), false)
+  assert.equal(await gameSessionAllowed(db, 'captain', cutoff()), false)
+  assert.equal(await gameSessionAllowed(db, 'captain', cutoff() + 1), true)
+  assert.equal(await gameSessionAllowed(db, 'guest', original), true)
+  assert.equal(await gameSessionAllowed(db, 'missing', original), false)
 })
 
 test('an admin recovery code replaces the old password once, and cannot be used after expiry', async (t) => {

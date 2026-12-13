@@ -48,7 +48,7 @@ The [client migration](migrations/0002_first_party_clients.sql) registers three 
 
 Administrators sign in to [the admin console](https://auth.yahaha.net/admin) through Cloudflare Access. Search for a username, display name, or user ID and open the account to ban it, unban it, or start a password reset. Reports cover registrations, active account-center sessions, recorded application consents and live OAuth access tokens. The audit log records each completed admin action.
 
-An admin password reset locks password sign-in, revokes account-center sessions and OAuth tokens, and displays a replacement recovery code once. Send that code privately to the account holder. They have 30 minutes to enter it on the **Forgot password?** screen and set a new password. A fresh reset replaces the previous code. Banning also revokes account-center sessions and tokens. The games issue their own sessions and keep gameplay records in their own databases.
+An admin password reset locks password sign-in, revokes sessions across all three games and the account center, and displays a replacement recovery code once. Send that code privately to the account holder. They have 30 minutes to enter it on the **Forgot password?** screen and set a new password. A fresh reset replaces the previous code. Banning also revokes all sessions and blocks sign-in until the ban is lifted. After a ban or reset, the player signs in again to access their existing gameplay records.
 
 For production setup and verification, see the [admin deployment guide](docs/admin.md).
 
