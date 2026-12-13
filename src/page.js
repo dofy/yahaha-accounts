@@ -1,3 +1,4 @@
+import metadata from '../package.json' with { type: 'json' }
 import { avatarOptions, avatarColors, portrait } from './avatars.js'
 import { icon } from './icons.js'
 import { passwordHint } from './messages.js'
@@ -223,6 +224,11 @@ export function page(view, params = new URLSearchParams(), profile) {
         ['dark', '深色'],
       ])}
     </div>
+    <footer class="credits">
+      <span>© ${new Date().getFullYear()} Seven</span>
+      <span>Powered by <a href="https://yahaha.net/" rel="noreferrer" target="_blank">yahaha.net</a></span>
+      <samp>v${metadata.version}</samp>
+    </footer>
   </main>
 </body>
 </html>`
