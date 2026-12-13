@@ -63,7 +63,10 @@ export async function handleAdmin(request, env, origin, css, keys) {
     const requested = searchParams.get('action')
     const allowed = user.bannedAt ? ['unban'] : ['ban', 'reset']
     const action = allowed.includes(requested) ? requested : null
-    return html(adminPage(actor, 'users', userDetails(user, { action }), user.email.split('@')[0]))
+    const response = html(adminPage(actor, 'users', userDetails(user, { action }), user.email.split('@')[0]))
+    // Native form submissions from a no-referrer page send Origin: null.
+    if (action) response.headers.set('Referrer-Policy', 'same-origin')
+    return response
   }
   const requested = searchParams.get('status')
   const filters = {
