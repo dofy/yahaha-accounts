@@ -1,3 +1,8 @@
+import { minPasswordLength, maxPasswordLength } from './password.js'
+
+const passwordRange = `${minPasswordLength}–${maxPasswordLength}`
+export const passwordHint = `请设置 ${passwordRange} 位密码`
+
 export const english = {
   账号中心: 'Accounts',
   登录: 'Sign in',
@@ -12,7 +17,7 @@ export const english = {
   密码: 'Password',
   新密码: 'New password',
   请输入密码: 'Enter your password',
-  '请设置 12–128 位密码': 'Use 12–128 characters',
+  [passwordHint]: `Use ${passwordRange} characters`,
   显示密码: 'Show password',
   原恢复码: 'Current recovery code',
   显示原恢复码: 'Show current recovery code',

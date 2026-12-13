@@ -1,6 +1,7 @@
 import { betterAuth } from 'better-auth'
 import { jwt } from 'better-auth/plugins'
 import { oauthProvider } from '@better-auth/oauth-provider'
+import { minPasswordLength, maxPasswordLength } from './password.js'
 
 export const accountEmail = (name) =>
   name.toLowerCase() + '@users.yahaha.invalid'
@@ -20,8 +21,8 @@ export function accountService(env) {
     database: env.DB,
     emailAndPassword: {
       enabled: true,
-      minPasswordLength: 12,
-      maxPasswordLength: 128,
+      minPasswordLength,
+      maxPasswordLength,
       revokeSessionsOnPasswordReset: true,
     },
     user: {

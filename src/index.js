@@ -1,4 +1,5 @@
 import { accountEmail, accountService, digest, usernamePattern } from './auth.js'
+import { validPasswordLength } from './password.js'
 import { hashPassword } from 'better-auth/crypto'
 import { page } from './page.js'
 import { english } from './messages.js'
@@ -94,9 +95,7 @@ async function handle(request, env) {
     !data ||
     typeof data.username !== 'string' ||
     !usernamePattern.test(data.username) ||
-    typeof data.password !== 'string' ||
-    data.password.length < 12 ||
-    data.password.length > 128
+    !validPasswordLength(data.password)
   )
     return json({ message: '请检查用户名和密码长度。' }, 400)
   const email = accountEmail(data.username)

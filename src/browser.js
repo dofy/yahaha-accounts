@@ -75,7 +75,7 @@ function updateLanguage() {
   text('#codeTitle', reset ? '新恢复码' : '账号恢复码')
   text('#passwordLabel', reset ? '新密码' : '密码')
   text('#copy span', copied ? '已复制' : '复制恢复码')
-  form.password.placeholder = translate(login ? '请输入密码' : '请设置 12–128 位密码')
+  form.password.placeholder = translate(login ? '请输入密码' : form.password.dataset.hint)
   const masked = byId('show').getAttribute('aria-pressed') !== 'true'
   text('#show span', masked ? '显示' : '隐藏')
   if (masked) byId('code').setAttribute('aria-label', translate('恢复码已隐藏'))
@@ -162,7 +162,7 @@ if (view === 'login') {
       const required = field.validity.valueMissing
       const messages = {
         username: required ? '请输入用户名' : '3–32 位，英文字母或数字开头，可含 _ 和 -。',
-        password: required ? '请输入密码' : '请设置 12–128 位密码',
+        password: required ? '请输入密码' : form.password.dataset.hint,
         oldCode: '请填写完整的 40 位原恢复码。',
         saved: '请先显示或复制恢复码，保存后再勾选。',
       }
