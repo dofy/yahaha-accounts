@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { SignJWT, generateKeyPair } from 'jose'
+import test from 'node:test'
+import { accountReport, changeAccount, userPage } from '../src/admin-data.js'
+import { handleAdmin } from '../src/admin.js'
+import { accountService, digest } from '../src/auth.js'
+import { recoverAccount } from '../src/recovery.js'
+
+const origin = 'https://auth.example.test'
+const issuer = 'https://example.cloudflareaccess.com'
+const auditor = 'admin@example.test'
+const env = {
+  ADMIN_ACCESS_AUD: 'admin-tests',
+  ADMIN_ACCESS_ISSUER: issuer,
+  ADMIN_EMAIL: auditor,
+}
+const now = Date.UTC(2026, 11, 13, 12)
+const moment = new Date(now).toISOString()
+const later = new Date(now + 3600000).toISOString()
+
+async function database(t) {
+  const sqlite = new DatabaseSync(':memory:')
+  t.after(() => sqlite.close())
+  for (const migration of [
+    '0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql', '0004_account_admin.sql',
+  ]) sqlite.exec(await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8'))
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...values) {
+          const statement = sqlite.prepare(sql)
+          return {
+            all: () => ({ results: statement.all(...values) }),
+            first: () => statement.get(...values),
+            run: () => ({ meta: { changes: statement.run(...values).changes } }),
+            reader: /^SELECT|^WITH/i.test(sql),
+          }
+        },
+      }
+    },
+    async batch(statements) {
+      sqlite.exec('BEGIN')
+      try {
+        const results = statements.map((statement) => statement.reader ? statement.all() : statement.run())
+        sqlite.exec('COMMIT')
+        return results
+      } catch (error) {
+        sqlite.exec('ROLLBACK')
+        throw error
+      }
+    },
+  }
+  return { db, sqlite }
+}
+
+function user(sqlite, id, email, name) {
+  sqlite.prepare(`INSERT INTO user (id, email, name, emailVerified, createdAt, updatedAt, recoveryHash)
+    VALUES (?, ?, ?, 0, ?, ?, 'old-hash')`).run(id, email + '@users.yahaha.invalid', name, moment, moment)
+}
+
+test('the admin routes require the correct signed Access identity and same-origin writes', async (t) => {
+  const { db, sqlite } = await database(t)
+  user(sqlite, 'sample', 'captain', '<img onerror=alert(1)>')
+  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const token = (email, audience = env.ADMIN_ACCESS_AUD, expiry = '20m', signingKey = privateKey) =>
+    new SignJWT({ email }).setProtectedHeader({ alg: 'RS256' }).setIssuer(issuer)
+      .setAudience(audience).setSubject('sample-access-identity').setExpirationTime(expiry).sign(signingKey)
+  const request = (path, token, extra = {}) => handleAdmin(new Request(origin + path, {
+    ...extra,
+    headers: { ...extra.headers, ...(token ? { 'Cf-Access-Jwt-Assertion': token } : {}) },
+  }), { ...env, DB: db }, origin, '', publicKey)
+  assert.equal((await request('/admin', null, { headers: { 'Cf-Access-Authenticated-User-Email': auditor } })).status, 403)
+  assert.equal((await request('/admin/style.css')).status, 403)
+  assert.equal((await request('/admin', await token('ordinary@example.test'))).status, 403)
+  assert.equal((await request('/admin', await token(auditor, 'different-app'))).status, 403)
+  assert.equal((await request('/admin', await token(auditor, env.ADMIN_ACCESS_AUD, '-20m'))).status, 403)
+  const otherKey = (await generateKeyPair('RS256')).privateKey
+  assert.equal((await request('/admin', await token(auditor, env.ADMIN_ACCESS_AUD, '20m', otherKey))).status, 403)
+  const session = await token(auditor)
+  const list = await request('/admin?q=captain', session)
+  assert.equal(list.status, 200)
+  const page = await list.text()
+  assert.match(page, /&lt;img onerror=alert\(1\)&gt;/)
+  assert.doesNotMatch(page, /<img onerror=/)
+  assert.equal((await request('/admin?tab=reports', session)).status, 200)
+  const post = (origin, action) => request('/admin/action', session, {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ user: 'sample', action }),
+  })
+  assert.equal((await post('https://different.example.test', 'ban')).status, 403)
+  assert.equal((await post(origin, 'ban')).status, 303)
+  assert.equal((await post(origin, 'reset')).status, 409)
+  assert.equal((await post(origin, 'unban')).status, 303)
+  const reset = await (await post(origin, 'reset')).text()
+  const code = reset.match(/value="([a-f0-9]{40})"/)?.[1]
+  assert.ok(code)
+  const audit = await (await request('/admin?tab=audit', session)).text()
+  assert.match(audit, /发起密码重置/)
+  assert.ok(!audit.includes(code))
+})
+
+test('ban and reset revoke account sessions and tokens without restoring them on unban', async (t) => {
+  const { db, sqlite } = await database(t)
+  user(sqlite, 'sample', 'captain', 'Captain')
+  const session = () => sqlite.prepare(`INSERT INTO session
+    (id, expiresAt, token, createdAt, updatedAt, userId) VALUES ('session', ?, 'session-token', ?, ?, 'sample')`)
+    .run(later, moment, moment)
+  session()
+  sqlite.prepare(`INSERT INTO oauthAccessToken (id, token, clientId, sessionId, userId, expiresAt, createdAt, scopes)
+    VALUES ('access', 'access-token', 'battleship', 'session', 'sample', ?, ?, 'openid profile')`).run(later, moment)
+  assert.equal((await accountReport(db, now)).summary.sessions, 1)
+  assert.deepEqual(await changeAccount(db, 'sample', auditor, 'ban', now), { resetCode: null })
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM session').get().n, 0)
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM oauthAccessToken').get().n, 0)
+  assert.throws(session, /Account login is blocked/)
+  assert.equal(await changeAccount(db, 'sample', auditor, 'ban', now), null)
+  await changeAccount(db, 'sample', auditor, 'unban', now)
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM session').get().n, 0)
+  session()
+  const { resetCode } = await changeAccount(db, 'sample', auditor, 'reset', now)
+  const record = sqlite.prepare('SELECT recoveryHash, resetExpiresAt FROM user WHERE id=?').get('sample')
+  assert.equal(record.recoveryHash, await digest(resetCode))
+  assert.equal(record.resetExpiresAt, now + 30 * 60 * 1000)
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM session').get().n, 0)
+  assert.throws(session, /Account login is blocked/)
+  const stats = await accountReport(db, now)
+  assert.equal(stats.summary.resets, 1)
+  assert.equal(stats.summary.actions, 3)
+  assert.equal(stats.days.at(-1).total, 1)
+  assert.equal(stats.clients.length, 3)
+})
+
+test('user search escapes wildcard characters and paginates equal registration times', async (t) => {
+  const { db, sqlite } = await database(t)
+  for (let i = 0; i < 44; i++) user(sqlite, 'user' + i, 'captain' + i, i === 0 ? '100% Captain' : 'Captain')
+  assert.equal((await userPage(db, { q: '%', status: 'all' })).users.length, 1)
+  const first = await userPage(db, { q: '', status: 'all' })
+  const last = first.users.at(-1)
+  assert.equal(first.users.length, 40)
+  assert.equal(first.next, true)
+  const second = await userPage(db, { q: '', status: 'all', before: [last.registered, last.id] })
+  assert.equal(second.users.length, 4)
+  assert.equal(new Set([...first.users, ...second.users].map(({ id }) => id)).size, 44)
+  const next = second.users[0]
+  const returned = await userPage(db, { q: '', status: 'all', after: [next.registered, next.id] })
+  assert.deepEqual(returned.users, first.users)
+})
+
+test('an admin recovery code replaces the old password once, and cannot be used after expiry', async (t) => {
+  const { db, sqlite } = await database(t)
+  const auth = accountService({ DB: sqlite, AUTH_SECRET: randomBytes(48).toString('hex'), AUTH_ORIGIN: origin })
+  const email = 'captain@users.yahaha.invalid'
+  const oldPassword = randomBytes(24).toString('hex')
+  const newPassword = randomBytes(24).toString('hex')
+  const request = (action, options) => auth.handler(new Request(origin + '/api/auth/' + action + '/email', {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json', 'cf-connecting-ip': '192.0.2.1' },
+    body: JSON.stringify({ email, ...options }),
+  }))
+  assert.equal((await request('sign-up', { name: 'Captain', password: oldPassword })).status, 200)
+  const { id } = sqlite.prepare('SELECT id FROM user WHERE email=?').get(email)
+  const expired = await changeAccount(db, id, auditor, 'reset', Date.now() - 31 * 60000)
+  const newCode = randomBytes(20).toString('hex')
+  assert.equal(await recoverAccount(db, email, newPassword, expired.resetCode, newCode), 'invalid')
+  const { resetCode } = await changeAccount(db, id, auditor, 'reset')
+  assert.equal(await recoverAccount(db, email, newPassword, resetCode, newCode), 'ok')
+  assert.equal(await recoverAccount(db, email, oldPassword, resetCode, expired.resetCode), 'invalid')
+  assert.equal((await request('sign-in', { password: oldPassword })).status, 401)
+  assert.equal((await request('sign-in', { password: newPassword })).status, 200)
+})

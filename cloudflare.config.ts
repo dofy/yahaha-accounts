@@ -20,6 +20,9 @@ export default defineConfig(({ mode }) => ({
       // cf dev reads .dev.vars only for declared secret bindings.
       ...(mode === 'development' ? { AUTH_ORIGIN: bindings.secret() } : {}),
       AUTH_SECRET: bindings.secret(),
+      ADMIN_ACCESS_ISSUER: bindings.secret(),
+      ADMIN_ACCESS_AUD: bindings.secret(),
+      ADMIN_EMAIL: bindings.secret(),
       ATTEMPTS: bindings.rateLimit({
         namespace: '7106531',
         simple: { limit: 15, period: 60 },
