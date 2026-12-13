@@ -28,6 +28,7 @@ export function accountService(env) {
     user: {
       additionalFields: {
         recoveryHash: { type: 'string', required: false, returned: false },
+        profileMode: { type: 'string', required: false },
       },
     },
     rateLimit: { enabled: true, storage: 'database' },

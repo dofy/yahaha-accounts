@@ -5,18 +5,21 @@ import { readFileSync } from 'node:fs'
 import { page } from '../src/page.js'
 import { avatars, avatarColors, portrait } from '../src/avatars.js'
 import { english } from '../src/messages.js'
+import { adjectives, nickname } from '../src/names.js'
 import {
   avatarOf,
   chessProfile,
   updateProfile,
   validProfile,
   parsePortrait,
+  randomProfile,
 } from '../src/profile.js'
 
-test('the chess service can initialize a display profile once, never overwrite it or change the login', async (t) => {
+function profileDb(t) {
   const sql = new DatabaseSync(':memory:')
   t.after(() => sql.close())
   sql.exec(readFileSync('migrations/0001_auth.sql', 'utf8'))
+  sql.exec(readFileSync('migrations/0003_profile_mode.sql', 'utf8'))
   sql
     .prepare(
       'INSERT INTO user(id,name,email,emailVerified,createdAt,updatedAt) VALUES(?,?,?,0,1,1)',
@@ -32,6 +35,61 @@ test('the chess service can initialize a display profile once, never overwrite i
       }
     },
   }
+  return { sql, db }
+}
+
+test('generated names use 50 distinct adjectives in each language and follow the avatar', () => {
+  assert.equal(adjectives.length, 50)
+  for (const en of [true, false]) {
+    const names = new Set()
+    for (const [zh, english] of adjectives) {
+      const prefix = en ? english + ' ' : zh + '的'
+      for (const avatar of avatars) {
+        const label = en ? avatar.en : avatar.zh
+        const name = nickname(label, en, prefix + 'Test', true)
+        assert.equal(name, prefix + label)
+        assert.ok(name.length <= 32)
+        assert.notEqual(nickname(label, en, name), name)
+        names.add(name)
+      }
+    }
+    assert.equal(names.size, 1800)
+    const initial = randomProfile(en)
+    const { avatar, avatarColor } = avatarOf(initial.image)
+    assert.ok(names.has(initial.name))
+    assert.ok(initial.name.endsWith(en ? ' ' + avatars[avatar].en : '的' + avatars[avatar].zh))
+    assert.ok(avatarColor > 0 && avatarColors[avatarColor])
+    assert.equal(initial.profileMode, 'default')
+  }
+})
+
+test('only an explicitly saved guest can replace a fresh registration once', async (t) => {
+  const { sql, db } = profileDb(t)
+  const start = randomProfile(false)
+  const reset = () => sql.prepare('UPDATE user SET name=?,image=?,profileMode=? WHERE id=?')
+    .run(start.name, start.image, start.profileMode, 'a')
+  const mode = () => sql.prepare('SELECT profileMode FROM user').get().profileMode
+  const custom = { name: 'My own name', avatar: 31, avatarColor: 9, profileMode: 'custom' }
+  reset()
+  const first = await chessProfile(db, 'a', { ...custom, profileMode: 'default' })
+  assert.equal(first.name, start.name)
+  assert.deepEqual(first, { name: start.name, ...avatarOf(start.image), initialized: true })
+  assert.equal(mode(), 'linked')
+  assert.deepEqual(await chessProfile(db, 'a', custom), first)
+  reset()
+  const saved = await chessProfile(db, 'a', custom)
+  assert.equal(saved.name, custom.name)
+  assert.equal(mode(), 'custom')
+  assert.deepEqual(await chessProfile(db, 'a', { ...custom, name: 'Other device' }), saved)
+  reset()
+  await updateProfile(db, 'a', { name: 'Calm Fox', avatar: 0, profileMode: 'linked' })
+  assert.equal((await chessProfile(db, 'a', custom)).name, 'Calm Fox')
+  assert.equal(mode(), 'linked')
+  assert.ok(!validProfile({ ...custom, profileMode: 'other' }))
+})
+
+test('the chess service can initialize a display profile once, never overwrite it or change the login', async (t) => {
+  const { sql, db } = profileDb(t)
   const seed = { name: 'Sprout', avatar: 35, avatarColor: 11 }
   assert.equal(await chessProfile(db, 'missing', seed), null)
   assert.deepEqual(await chessProfile(db, 'a'), {

@@ -8,7 +8,7 @@ import { accountService } from '../src/auth.js'
 test('one account signs into all registered clients with single-use PKCE codes', async () => {
   const db = new DatabaseSync(':memory:')
   try {
-    for (const file of ['0001_auth.sql', '0002_first_party_clients.sql']) {
+    for (const file of ['0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql']) {
       db.exec(
         await readFile(
           new URL('../migrations/' + file, import.meta.url),

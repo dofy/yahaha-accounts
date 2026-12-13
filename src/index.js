@@ -4,6 +4,7 @@ import {
   avatarOf,
   chessProfile,
   parsePortrait,
+  randomProfile,
   updateProfile,
   validProfile,
 } from './profile.js'
@@ -14,6 +15,7 @@ import { page } from './page.js'
 import { english } from './messages.js'
 import preferences from './preferences.js?raw'
 import browser from './browser.js?raw'
+import names from './names.js?raw'
 import picker from './ui/picker.js?raw'
 import pickerCss from './ui/picker.css?raw'
 import css from './account.css?raw'
@@ -45,6 +47,7 @@ async function handle(request, env) {
   }
   if (path === '/preferences.js') return asset(preferences, 'text/javascript')
   if (path === '/picker.js') return asset(picker, 'text/javascript')
+  if (path === '/names.js') return asset(names, 'text/javascript')
   if (path === '/account.js')
     return asset(
       'const english = ' + JSON.stringify(english) + '\n' + browser,
@@ -60,11 +63,12 @@ async function handle(request, env) {
   if (path === '/') {
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session) return Response.redirect(origin + '/login', 302)
-    const { name, image, email } = session.user
+    const { name, image, email, profileMode } = session.user
     return asset(
       page('account', undefined, {
         username: email.split('@')[0],
         name,
+        linked: profileMode === 'default' || profileMode === 'linked',
         ...avatarOf(image),
       }),
       'text/html',
@@ -171,7 +175,7 @@ async function handle(request, env) {
   if (register) {
     if (!recoveryPattern.test(data.newCode)) return json({}, 400)
     Object.assign(body, {
-      name: data.username,
+      ...randomProfile(data.language === 'en'),
       recoveryHash: await digest(data.newCode),
     })
   }

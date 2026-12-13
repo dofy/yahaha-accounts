@@ -12,6 +12,7 @@ export const english = {
   头像: 'Avatar',
   背景色: 'Background',
   随机: 'Shuffle',
+  随机昵称: 'Shuffle display name',
   随机头像: 'Shuffle avatar',
   随机背景色: 'Shuffle background',
   保存资料: 'Save profile',
