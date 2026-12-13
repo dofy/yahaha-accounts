@@ -47,6 +47,8 @@ Open a pull request against `main`. GitHub Actions runs the login tests, builds 
 
 After a merge, Cloudflare Workers Builds runs `npm ci --legacy-peer-deps`, `npm test` and `npm run build`. Only a successful build proceeds to `npx --no-install cf deploy --prebuilt`. Other branches do not deploy. Keep `YAHAHA_ACCOUNTS_D1_ID` in the production build settings and `AUTH_SECRET` in the Worker runtime. Apply production D1 migrations separately.
 
+To verify a release, open the new `main` commit on GitHub and look for the `Workers Builds: yahaha-accounts` check. Match the commit SHA to the production build in Cloudflare. If the check is missing, confirm that the [Cloudflare Workers and Pages GitHub App](https://github.com/settings/installations) has access to `dofy/yahaha-accounts`.
+
 ### Manual deployment
 
 Set `YAHAHA_ACCOUNTS_D1_ID` to the target database ID. Store the production `AUTH_SECRET` as a Workers secret and reuse it across deployments. The JWT plugin generates signing keys and stores them in D1.
