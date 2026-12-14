@@ -1,6 +1,7 @@
 import { administrator } from './admin-access.js'
-import { accountReport, adminActions, adminUser, auditPage, changeAccount, userPage } from './admin-data.js'
-import { adminPage, auditList, reportPage, userDetails, userList } from './admin-page.js'
+import { accountReport, adminActions, adminUser, auditPage, changeAccount, userCounts, userPage } from './admin-data.js'
+import { adminPage, auditList, gamesPage, reportPage, userDetails, userList } from './admin-page.js'
+import { gameReport } from './admin-games.js'
 import { readSmallBody } from './request-body.js'
 
 const html = (body, status = 200) =>
@@ -17,7 +18,7 @@ function readCursor(value) {
   }
 }
 
-export async function handleAdmin(request, env, origin, css, keys) {
+export async function handleAdmin(request, env, origin, assets, keys) {
   const { pathname, searchParams, origin: requestedOrigin } = new URL(request.url)
   if (requestedOrigin !== origin) return new Response(null, { status: 403 })
   const actor = await administrator(request, env, keys)
@@ -46,27 +47,18 @@ export async function handleAdmin(request, env, origin, css, keys) {
   }
   if (request.method !== 'GET') return new Response(null, { status: 405 })
   if (pathname === '/admin/style.css')
-    return new Response(css, { headers: { 'Content-Type': 'text/css; charset=utf-8' } })
+    return new Response(assets.css, { headers: { 'Content-Type': 'text/css; charset=utf-8' } })
+  if (pathname === '/admin/filters.js')
+    return new Response(assets.filters, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } })
   if (pathname !== '/admin' && pathname !== '/admin/') return new Response(null, { status: 404 })
 
   const tab = searchParams.get('tab')
+  if (tab === 'games') return html(adminPage(actor, tab, gamesPage(await gameReport(env))))
   if (tab === 'reports') return html(adminPage(actor, tab, reportPage(await accountReport(db))))
   if (tab === 'audit') {
     const before = readCursor(searchParams.get('before'))
     const { results } = await auditPage(db, before)
-    return html(adminPage(actor, tab, auditList(results, Boolean(before))))
-  }
-  if (searchParams.has('user')) {
-    const id = searchParams.get('user')
-    const user = validId(id) ? await adminUser(db, id) : null
-    if (!user) return html(adminPage(actor, 'users', '<h1>找不到该用户</h1><a href="/admin">返回用户列表</a>'), 404)
-    const requested = searchParams.get('action')
-    const allowed = user.bannedAt ? ['unban'] : ['ban', 'reset']
-    const action = allowed.includes(requested) ? requested : null
-    const response = html(adminPage(actor, 'users', userDetails(user, { action }), user.email.split('@')[0]))
-    // Native form submissions from a no-referrer page send Origin: null.
-    if (action) response.headers.set('Referrer-Policy', 'same-origin')
-    return response
+    return html(adminPage(actor, tab, auditList(results, before)))
   }
   const requested = searchParams.get('status')
   const filters = {
@@ -75,5 +67,20 @@ export async function handleAdmin(request, env, origin, css, keys) {
     before: readCursor(searchParams.get('before')),
     after: searchParams.has('before') ? null : readCursor(searchParams.get('after')),
   }
-  return html(adminPage(actor, 'users', userList(await userPage(db, filters), filters)))
+  if (searchParams.has('user')) {
+    const id = searchParams.get('user')
+    const user = validId(id) ? await adminUser(db, id) : null
+    if (!user) return html(adminPage(actor, 'users', '<h1>找不到该用户</h1><a href="/admin">返回用户列表</a>'), 404)
+    const requested = searchParams.get('action')
+    const allowed = user.bannedAt ? ['unban'] : ['ban', 'reset']
+    const action = allowed.includes(requested) ? requested : null
+    const games = action ? null : await gameReport(env, user.id)
+    const profile = userDetails(user, { action, games, filters })
+    const response = html(adminPage(actor, 'users', profile, user.email.split('@')[0]))
+    // Native form submissions from a no-referrer page send Origin: null.
+    if (action) response.headers.set('Referrer-Policy', 'same-origin')
+    return response
+  }
+  const [page, counts] = await Promise.all([userPage(db, filters), userCounts(db)])
+  return html(adminPage(actor, 'users', userList(page, filters, counts)))
 }

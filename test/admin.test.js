@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { DatabaseSync } from 'node:sqlite'
 import { SignJWT, generateKeyPair } from 'jose'
 import test from 'node:test'
 import { accountReport, changeAccount, userPage } from '../src/admin-data.js'
 import { handleAdmin } from '../src/admin.js'
+import { gameReport } from '../src/admin-games.js'
+import { gamesPage, userDetails } from '../src/admin-page.js'
 import { accountService, digest } from '../src/auth.js'
 import { gameSessionAllowed } from '../src/game-sessions.js'
 import { recoverAccount } from '../src/recovery.js'
@@ -29,19 +31,22 @@ async function database(t) {
     '0001_auth.sql', '0002_first_party_clients.sql', '0003_profile_mode.sql',
     '0004_account_admin.sql', '0005_game_session_revocation.sql',
   ]) sqlite.exec(await readFile(new URL('../migrations/' + migration, import.meta.url), 'utf8'))
-  const db = {
+  return { db: binding(sqlite), sqlite }
+}
+
+function binding(sqlite) {
+  return {
     prepare(sql) {
-      return {
-        bind(...values) {
-          const statement = sqlite.prepare(sql)
-          return {
-            all: () => ({ results: statement.all(...values) }),
-            first: () => statement.get(...values),
-            run: () => ({ meta: { changes: statement.run(...values).changes } }),
-            reader: /^SELECT|^WITH/i.test(sql),
-          }
-        },
+      const statement = sqlite.prepare(sql)
+      function bind(...values) {
+        return {
+          all: () => ({ results: statement.all(...values) }),
+          first: () => statement.get(...values),
+          run: () => ({ meta: { changes: statement.run(...values).changes } }),
+          reader: /^(SELECT|WITH)/i.test(sql),
+        }
       }
+      return { ...bind(), bind }
     },
     async batch(statements) {
       sqlite.exec('BEGIN')
@@ -55,7 +60,6 @@ async function database(t) {
       }
     },
   }
-  return { db, sqlite }
 }
 
 function user(sqlite, id, email, name) {
@@ -73,9 +77,11 @@ test('the admin routes require the correct signed Access identity and same-origi
   const request = (path, token, extra = {}) => handleAdmin(new Request(origin + path, {
     ...extra,
     headers: { ...extra.headers, ...(token ? { 'Cf-Access-Jwt-Assertion': token } : {}) },
-  }), { ...env, DB: db }, origin, '', publicKey)
+  }), { ...env, DB: db }, origin, { css: '', filters: '' }, publicKey)
   assert.equal((await request('/admin', null, { headers: { 'Cf-Access-Authenticated-User-Email': auditor } })).status, 403)
   assert.equal((await request('/admin/style.css')).status, 403)
+  assert.equal((await request('/admin/filters.js')).status, 403)
+  assert.equal((await request('/admin?tab=games')).status, 403)
   assert.equal((await request('/admin', await token('ordinary@example.test'))).status, 403)
   assert.equal((await request('/admin', await token(auditor, 'different-app'))).status, 403)
   assert.equal((await request('/admin', await token(auditor, env.ADMIN_ACCESS_AUD, '-20m'))).status, 403)
@@ -87,11 +93,24 @@ test('the admin routes require the correct signed Access identity and same-origi
   const page = await list.text()
   assert.match(page, /&lt;img onerror=alert\(1\)&gt;/)
   assert.doesNotMatch(page, /<img onerror=/)
+  assert.match(page, /role="combobox"[^>]+aria-label="账号状态"/)
+  assert.match(page, /src="\/admin\/filters.js"/)
+  assert.ok(page.includes(`© ${new Date().getFullYear()} Seven`))
+  const filtered = await (await request('/admin?status=reset', session)).text()
+  assert.match(filtered, /data-value="reset" aria-selected="true"/)
+  assert.match(filtered, /清空筛选/)
+  const games = await (await request('/admin?tab=games', session)).text()
+  assert.match(games, /未接入/)
+  assert.ok(games.includes('href="/admin?tab=games" aria-current="page"'))
   assert.equal((await request('/admin?tab=reports', session)).status, 200)
+  assert.ok(page.includes('href="/admin?user=sample&amp;q=captain"'))
+  const fromList = await request('/admin?user=sample&q=captain&status=active', session)
+  assert.ok((await fromList.text()).includes('class="back" href="/admin?q=captain&amp;status=active"'))
   const confirm = await request('/admin?user=sample&action=reset', session)
   assert.equal(confirm.headers.get('Referrer-Policy'), 'same-origin')
   const details = await request('/admin?user=sample', session)
   assert.equal(details.headers.get('Referrer-Policy'), null)
+  assert.match(await details.text(), /游戏数据/)
   const post = (source, action) => request('/admin/action', session, {
     method: 'POST',
     headers: {
@@ -207,4 +226,66 @@ test('an admin recovery code replaces the old password once, and cannot be used 
   assert.equal(await recoverAccount(db, email, oldPassword, resetCode, expired.resetCode), 'invalid')
   assert.equal((await request('sign-in', { password: oldPassword })).status, 401)
   assert.equal((await request('sign-in', { password: newPassword })).status, 200)
+})
+
+test('game rollups keep chess variants separate and count a shared battle only once', async (t) => {
+  const chess = new DatabaseSync(':memory:')
+  const battle = new DatabaseSync(':memory:')
+  t.after(() => { chess.close(); battle.close() })
+  chess.exec(`CREATE TABLE games (owner TEXT, variant TEXT, kind TEXT);
+    CREATE TABLE training_stats (owner TEXT, lesson TEXT, completed_at INTEGER);`)
+  const owner = (id) => createHash('sha256')
+    .update(JSON.stringify(['https://auth.yahaha.net/api/auth', id])).digest('base64url')
+  const save = chess.prepare('INSERT INTO games VALUES (?, ?, ?)')
+  save.run(owner('one'), 'chess', 'computer')
+  save.run(owner('two'), 'chess', 'record')
+  save.run(owner('one'), 'xiangqi', 'friend')
+  const learn = chess.prepare('INSERT INTO training_stats VALUES (?, ?, ?)')
+  learn.run(owner('one'), 'board', 0)
+  learn.run(owner('one'), 'x-board', now)
+  learn.run(owner('two'), 'board', now)
+  battle.exec(`CREATE TABLE results (game TEXT, subject TEXT, won INTEGER);
+    INSERT INTO results VALUES ('a','one',1),('a','two',0),('b','two',1);`)
+  chess.exec('PRAGMA query_only = ON')
+  battle.exec('PRAGMA query_only = ON')
+  const sources = { CHESS_DB: binding(chess), BATTLESHIP_DB: binding(battle) }
+  const all = await gameReport(sources)
+  assert.equal(all.chess.players, 2)
+  assert.equal(all.chess.saves, 2)
+  assert.equal(all.chess.records, 1)
+  assert.equal(all.chess.started, 2)
+  assert.equal(all.chess.completed, 1)
+  assert.equal(all.xiangqi.friends, 1)
+  assert.equal(all.xiangqi.completed, 1)
+  assert.equal(all.battleship.matches, 2)
+  assert.equal(all.battleship.players, 2)
+  assert.equal(all.battleship.results, 3)
+  const stats = await gameReport(sources, 'one')
+  assert.equal(stats.chess.saves, 1)
+  assert.equal(stats.chess.computer, 1)
+  assert.equal(stats.chess.records, 0)
+  assert.equal(stats.chess.completed, 0)
+  assert.equal(stats.xiangqi.completed, 1)
+  assert.equal(stats.battleship.wins, 1)
+  assert.equal(stats.battleship.losses, 0)
+  const profile = { id: 'one', name: 'One', email: 'one@example.test', registered: 42 }
+  const html = userDetails(profile, { games: stats })
+  assert.match(html, /100\.0%/)
+  assert.ok(!html.includes(owner('one')))
+  const none = await gameReport(sources, 'other')
+  assert.equal(none.battleship.matches, 0)
+  assert.doesNotMatch(gamesPage(none), /未接入|读取失败|NaN|undefined/)
+})
+
+test('unavailable game sources are distinct from zero and do not affect other reports', async (t) => {
+  const db = new DatabaseSync(':memory:')
+  t.after(() => db.close())
+  db.exec(`CREATE TABLE results (game TEXT, subject TEXT, won INTEGER);
+    INSERT INTO results VALUES ('a','one',1);`)
+  const broken = { batch() { throw Error('private failure') }, prepare() {} }
+  const partial = await gameReport({ CHESS_DB: broken, BATTLESHIP_DB: binding(db) })
+  assert.equal(partial.battleship.matches, 1)
+  assert.match(gamesPage(partial), /读取失败/)
+  assert.doesNotMatch(gamesPage(partial), /private failure/)
+  assert.match(gamesPage(await gameReport({})), /未接入/)
 })

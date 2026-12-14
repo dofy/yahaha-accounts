@@ -1,4 +1,16 @@
 import { bindings, defineConfig, exports } from 'cf/config'
+
+function gameDatabases() {
+  // Workers Builds deploys main with the existing D1 names. Other environments opt in by ID.
+  const production = process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'main'
+  const chess = process.env.CHESS_SPROUT_D1_ID || undefined
+  const battle = process.env.BATTLESHIP_D1_ID || undefined
+  return {
+    ...(production || chess ? { CHESS_DB: bindings.d1({ id: chess, name: 'chess-sprout' }) } : {}),
+    ...(production || battle ? { BATTLESHIP_DB: bindings.d1({ id: battle, name: 'battleship-game' }) } : {}),
+  }
+}
+
 export default defineConfig(({ mode }) => ({
   worker: {
     name: 'yahaha-accounts',
@@ -17,6 +29,7 @@ export default defineConfig(({ mode }) => ({
         id: process.env.YAHAHA_ACCOUNTS_D1_ID,
         name: 'yahaha-accounts',
       }),
+      ...gameDatabases(),
       // cf dev reads .dev.vars only for declared secret bindings.
       ...(mode === 'development' ? { AUTH_ORIGIN: bindings.secret() } : {}),
       AUTH_SECRET: bindings.secret(),

@@ -50,7 +50,7 @@ Administrators sign in to [the admin console](https://auth.yahaha.net/admin) thr
 
 An admin password reset locks password sign-in, revokes sessions across all three games and the account center, and displays a replacement recovery code once. Send that code privately to the account holder. They have 30 minutes to enter it on the **Forgot password?** screen and set a new password. A fresh reset replaces the previous code. Banning also revokes all sessions and blocks sign-in until the ban is lifted. After a ban or reset, the player signs in again to access their existing gameplay records.
 
-For production setup and verification, see the [admin deployment guide](docs/admin.md).
+The optional game reports show saved games and course progress for both chess sites, plus Battleship results. Open an account for its individual breakdown. See the [admin deployment guide](docs/admin.md) for optional database bindings and verification.
 
 ## Local development
 
@@ -79,15 +79,15 @@ The sign-in, consent and profile pages display the release version from `package
 
 ## Deployment
 
-Open a pull request against `main`. GitHub Actions runs the login tests, builds the Worker and checks the deployment with a placeholder D1 ID. You can merge your own pull request without another review. Direct pushes to `main` are blocked.
+Open a pull request against `main`. GitHub Actions runs the tests, builds the Worker and checks the deployment with placeholder D1 IDs for accounts and both game databases. You can merge your own pull request without another review. Direct pushes to `main` are blocked.
 
-After a merge, Cloudflare Workers Builds runs `npm ci --legacy-peer-deps`, `npm test` and `npm run build`. Only a successful build proceeds to `npx --no-install cf deploy --prebuilt`. Other branches do not deploy. Keep `YAHAHA_ACCOUNTS_D1_ID` in the production build settings and `AUTH_SECRET` in the Worker runtime. Apply production D1 migrations separately.
+After a merge, Cloudflare Workers Builds runs `npm ci --legacy-peer-deps`, `npm test` and `npm run build`. Only a successful build proceeds to `npx --no-install cf deploy --prebuilt`. Other branches do not deploy. Keep `YAHAHA_ACCOUNTS_D1_ID` in the production build settings and `AUTH_SECRET` in the Worker runtime. On `main`, Workers Builds binds the existing `chess-sprout` and `battleship-game` databases by name. Apply production D1 migrations separately.
 
 To verify a release, open the new `main` commit on GitHub and look for the `Workers Builds: yahaha-accounts` check. Match the commit SHA to the production build in Cloudflare. If the check is missing, confirm that the [Cloudflare Workers and Pages GitHub App](https://github.com/settings/installations) has access to `dofy/yahaha-accounts`.
 
 ### Manual deployment
 
-Set `YAHAHA_ACCOUNTS_D1_ID` to the target database ID. Store the production `AUTH_SECRET` as a Workers secret and reuse it across deployments. The JWT plugin generates signing keys and stores them in D1.
+Set `YAHAHA_ACCOUNTS_D1_ID` to the target database ID. For manual production deployments, also set `CHESS_SPROUT_D1_ID` and `BATTLESHIP_D1_ID` before building to retain both game reports. Store the production `AUTH_SECRET` as a Workers secret and reuse it across deployments. The JWT plugin generates signing keys and stores them in D1.
 
 ```sh
 npx cf d1 migrations apply "$YAHAHA_ACCOUNTS_D1_ID"

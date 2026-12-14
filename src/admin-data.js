@@ -1,8 +1,17 @@
 import { digest } from './auth.js'
 
 export const pageSize = 40
-const columns = 'id, name, email, unixepoch(createdAt) AS registered, bannedAt, resetExpiresAt'
+const columns = `id, name, email, image, unixepoch(createdAt) AS registered, bannedAt, resetExpiresAt,
+  (SELECT count(*) FROM session WHERE userId = user.id AND unixepoch(expiresAt) > unixepoch()) AS sessions`
 const registrationOrder = 'unixepoch(createdAt) DESC, id DESC'
+const counts = `count(*) AS users, count(bannedAt) AS banned,
+  count(CASE WHEN bannedAt IS NULL AND resetExpiresAt IS NOT NULL THEN 1 END) AS resets`
+
+export function userCounts(db) {
+  return db.prepare(`SELECT ${counts},
+    count(CASE WHEN unixepoch(createdAt) >= unixepoch() - 7 * 86400 THEN 1 END) AS recent
+    FROM user`).first()
+}
 
 export async function userPage(db, { q, status, before, after }) {
   const search = '%' + q.replace(/[\\%_]/g, '\\$&') + '%'
@@ -50,9 +59,7 @@ export async function accountReport(db, now = Date.now()) {
   const startOfDay = seconds - seconds % 86400
   const [summary, daily, clients] = await db.batch([
     db.prepare(`SELECT
-      count(*) AS users,
-      count(bannedAt) AS banned,
-      count(CASE WHEN bannedAt IS NULL AND resetExpiresAt IS NOT NULL THEN 1 END) AS resets,
+      ${counts},
       (SELECT count(*) FROM session WHERE unixepoch(expiresAt) > ?) AS sessions,
       (SELECT count(DISTINCT userId) FROM session WHERE unixepoch(expiresAt) > ?) AS signedIn,
       (SELECT count(*) FROM adminAudit WHERE createdAt >= ?) AS actions
