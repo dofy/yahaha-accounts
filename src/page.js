@@ -1,6 +1,7 @@
 import metadata from '../package.json' with { type: 'json' }
 import { avatarOptions, avatarColors, portrait } from './avatars.js'
 import { icon } from './icons.js'
+import { picker } from './ui/picker-markup.js'
 import { passwordHint } from './messages.js'
 import { minPasswordLength, maxPasswordLength } from './password.js'
 
@@ -26,29 +27,6 @@ function reveal(id, name) {
   return `<button class="reveal" type="button" aria-controls="${id}" aria-label="显示${name}" aria-pressed="false">
     ${icon('eye')}${icon('hidden')}
   </button>`
-}
-
-function picker(key, label, options) {
-  const list = 'pick-' + key
-  return `<div class="picker">
-    <button type="button" class="pick-trigger" role="combobox" aria-expanded="false"
-      aria-controls="${list}" aria-label="${label}" aria-haspopup="listbox" data-preference="${key}">
-      ${icon(key)}<span class="pick-text"></span>
-      <span class="pick-chevron">${icon('down')}</span>
-    </button>
-    <div id="${list}" class="pick-menu" role="listbox" aria-label="${label}" popover="manual" hidden>
-    ${options
-      .map(
-        ([
-          value,
-          name,
-        ]) => `<div role="option" id="${list}-${value}" data-value="${value}" aria-selected="false">
-        <span class="pick-text">${name}</span><span class="pick-check">${icon('check')}</span>
-      </div>`,
-      )
-      .join('')}
-    </div>
-  </div>`
 }
 
 function credentials() {

@@ -24,6 +24,7 @@ import picker from './ui/picker.js?raw'
 import pickerCss from './ui/picker.css?raw'
 import css from './account.css?raw'
 import adminCss from './admin.css?raw'
+import adminFilters from './admin-filters.js?raw'
 import logo from './logo.svg?raw'
 import engraving from './engraving.svg?raw'
 
@@ -43,7 +44,7 @@ async function handle(request, env, url) {
   const origin = env.AUTH_ORIGIN || 'https://auth.yahaha.net'
   const path = url.pathname
   if (path === '/admin' || path.startsWith('/admin/'))
-    return handleAdmin(request, env, origin, adminCss)
+    return handleAdmin(request, env, origin, { css: pickerCss + '\n' + adminCss, filters: adminFilters })
   const asset = (body, type) =>
     new Response(body, { headers: { 'Content-Type': type + '; charset=utf-8' } })
   if (path.startsWith('/avatars/')) {

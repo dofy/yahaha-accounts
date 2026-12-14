@@ -18,6 +18,8 @@ jobs:
     env:
       # Build and validate the bundle without access to production.
       YAHAHA_ACCOUNTS_D1_ID: '00000000-0000-0000-0000-000000000000'
+      CHESS_SPROUT_D1_ID: '00000000-0000-0000-0000-000000000001'
+      BATTLESHIP_D1_ID: '00000000-0000-0000-0000-000000000002'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
