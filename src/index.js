@@ -13,6 +13,7 @@ import { handleAdmin } from './admin.js'
 import { gameSessionAllowed } from './game-sessions.js'
 import { recoverAccount } from './recovery.js'
 import { readSmallBody } from './request-body.js'
+import { responseHeaders } from './response-headers.js'
 import { validPasswordLength } from './password.js'
 import { page } from './page.js'
 import { english } from './messages.js'
@@ -38,8 +39,7 @@ const publicApi = new Set([
   '.well-known/oauth-authorization-server',
 ])
 const recoveryPattern = /^[a-f0-9]{40}$/
-async function handle(request, env) {
-  const url = new URL(request.url)
+async function handle(request, env, url) {
   const origin = env.AUTH_ORIGIN || 'https://auth.yahaha.net'
   const path = url.pathname
   if (path === '/admin' || path.startsWith('/admin/'))
@@ -177,15 +177,9 @@ async function handle(request, env) {
 }
 export default {
   async fetch(request, env) {
-    const response = await handle(request, env)
-    const headers = new Headers(response.headers)
-    headers.set('Cache-Control', 'no-store')
-    if (!headers.has('Referrer-Policy')) headers.set('Referrer-Policy', 'no-referrer')
-    headers.set('X-Content-Type-Options', 'nosniff')
-    headers.set(
-      'Content-Security-Policy',
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-    )
+    const url = new URL(request.url)
+    const response = await handle(request, env, url)
+    const headers = responseHeaders(url.pathname, response.headers)
     return new Response(response.body, { status: response.status, headers })
   },
 }
