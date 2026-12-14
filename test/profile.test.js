@@ -128,7 +128,7 @@ test('only valid names and local avatars can be saved, and names render as plain
     assert.ok(!validProfile({ name, avatar: 0 }))
   for (const avatar of [-1, avatars.length, 0.5, null, '2', 'https://example.test'])
     assert.ok(!validProfile({ name: 'Case', avatar }))
-  const html = page('account', undefined, {
+  const html = page('edit', undefined, {
     username: 'captain',
     name: '"><script>test</script>',
     avatar: 2,
@@ -140,7 +140,7 @@ test('only valid names and local avatars can be saved, and names render as plain
 
 test('all avatars have stable URLs, distinct artwork and translated radio labels', () => {
   const last = avatars.length - 1
-  const html = page('account', undefined, { avatar: last })
+  const html = page('edit', undefined, { avatar: last })
   assert.equal(avatars.length, 36)
   const ids = Array.from(html.matchAll(/name="avatar" value="(\d+)"/g), (match) => Number(match[1]))
   assert.deepEqual(ids, [
@@ -189,7 +189,7 @@ test('avatar and background IDs round-trip independently through the public pict
     assert.ok(!validProfile({ name: 'Guest', avatar: 1, avatarColor }))
   for (const bad of ['36', '0-0', '2-12', '09-3', '-1', '0-02', '1-#fff', '3-4-5'])
     assert.equal(parsePortrait('/avatars/' + bad + '.svg'), null)
-  const html = page('account', undefined, { avatar: 35, avatarColor: 10 })
+  const html = page('edit', undefined, { avatar: 35, avatarColor: 10 })
   assert.equal(html.match(/name="avatarColor"/g).length, 12)
   assert.ok(html.includes('name="avatarColor" value="10" checked'))
   assert.ok(html.includes(portrait(35, 10)))

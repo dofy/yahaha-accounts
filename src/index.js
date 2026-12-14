@@ -66,12 +66,12 @@ async function handle(request, env) {
   if (path === '/login' || path === '/consent')
     return asset(page(path.slice(1), url.searchParams), 'text/html')
   const auth = accountService(env)
-  if (path === '/') {
+  if (path === '/' || (path === '/account/edit' && request.method === 'GET')) {
     const session = await auth.api.getSession({ headers: request.headers })
     if (!session) return Response.redirect(origin + '/login', 302)
     const { name, image, email, profileMode } = session.user
     return asset(
-      page('account', undefined, {
+      page(path === '/' ? 'account' : 'edit', undefined, {
         username: email.split('@')[0],
         name,
         linked: profileMode === 'default' || profileMode === 'linked',

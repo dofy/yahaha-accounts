@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { page } from '../src/page.js'
+import { portrait } from '../src/avatars.js'
+import { english } from '../src/messages.js'
 import metadata from '../package.json' with { type: 'json' }
 
+const views = ['login', 'account', 'edit', 'consent']
+
 test('all account views use the shared identity and labelled icon buttons', () => {
-  for (const view of ['login', 'account', 'consent']) {
+  for (const view of views) {
     const html = page(view)
     assert.match(html, /rel="icon"[^>]*href="\/favicon.svg"/)
     assert.match(html, /src="\/logo.svg"/)
@@ -21,6 +25,32 @@ test('all account views use the shared identity and labelled icon buttons', () =
     }
     if (view !== 'login') assert.doesNotMatch(html, /name="password"|name="oldCode"/)
   }
+})
+
+test('the account home shows the saved profile and app links without edit controls', () => {
+  const html = page('account', undefined, {
+    username: 'captain',
+    name: '海战 <Seven>',
+    avatar: 15,
+    avatarColor: 9,
+  })
+  assert.ok(html.includes(portrait(15, 9)))
+  assert.match(html, /<h2[^>]*translate="no"[^>]*>海战 &lt;Seven&gt;<\/h2>/)
+  assert.match(html, /id="username" translate="no">captain<\/b>/)
+  assert.match(html, /href="\/account\/edit">.*编辑资料<\/a>/)
+  assert.equal(english.编辑资料, 'Edit profile')
+  assert.match(html, /选择应用/)
+  assert.match(html, /value="logout"/)
+  assert.doesNotMatch(html, /<input|随机|保存资料|\/account\/profile/)
+})
+
+test('editing pre-fills the saved profile and offers cancel without submitting', () => {
+  const html = page('edit', undefined, { username: 'seven', name: 'Seven', linked: true })
+  assert.match(html, /action="\/account\/profile"/)
+  assert.match(html, /href="\/">.*取消<\/a>/)
+  assert.match(html, /name="nickname"[^>]*data-linked="true" value="Seven"/)
+  assert.match(html, /type="submit" value="save"/)
+  assert.doesNotMatch(html, /选择应用|退出账号中心/)
 })
 
 test('credentials start without recovery fields and use the correct autocomplete hints', () => {
@@ -47,7 +77,7 @@ test('only registered client and callback pairs get a destination label', () => 
 })
 
 test('preferences are available outside the credential form on every page', () => {
-  for (const view of ['login', 'consent', 'account']) {
+  for (const view of views) {
     const html = page(view)
     assert.ok(
       html.indexOf('/preferences.js') > 0 &&
@@ -60,7 +90,7 @@ test('preferences are available outside the credential form on every page', () =
 })
 
 test('themed pickers on all account screens have labelled options outside the form', () => {
-  for (const view of ['login', 'consent', 'account']) {
+  for (const view of views) {
     const html = page(view)
     assert.doesNotMatch(html, /<select\b/)
     const footer = html.split('</form>')[1]

@@ -27,7 +27,7 @@ Open the [account center](https://auth.yahaha.net/login) and select **Sign up**.
 
 Each new account gets a random avatar, background color and display name in the sign-up language. The 50 adjectives and 36 avatars produce 1,800 names per language, such as **Clever Fox** or **Gentle T. rex**. People can share a display name. Your sign-in username stays separate.
 
-Open [Yahaha Accounts](https://auth.yahaha.net/) to edit your profile. Changing your avatar keeps the adjective and updates the name to match. Type your own name to keep it when switching avatars. The dice beside the name choose a new adjective and turn matching back on. Changing the background only changes its color. Choose **Save profile** to remember your selections across devices.
+Open [Yahaha Accounts](https://auth.yahaha.net/) to see your avatar, display name and username. Select **Edit profile** to make changes. Changing your avatar keeps the adjective and updates the name to match. Type your own name to keep it when switching avatars. The dice beside the name choose a new adjective and turn matching back on. Changing the background only changes its color. Choose **Save profile** to remember your selections across devices or **Cancel** to discard them.
 
 On the first chess sign-in, a guest profile you explicitly saved can replace untouched registration defaults once. An untouched guest keeps the account's generated profile. Future sign-ins use your account profile. Both sites refresh the display name and avatar through the private `ChessProfiles` binding when you return to a chess tab. Lessons and games remain in the chess database. Battleship keeps its own callsign.
 

@@ -6,7 +6,7 @@ export const passwordHint = `请设置 ${passwordRange} 位密码`
 
 export const english = {
   账号中心: 'Accounts',
-  个人资料: 'Your profile',
+  编辑资料: 'Edit profile',
   登录用户名: 'Username',
   昵称: 'Display name',
   头像: 'Avatar',
