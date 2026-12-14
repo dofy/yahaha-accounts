@@ -6,8 +6,8 @@ import { SignJWT, generateKeyPair } from 'jose'
 import test from 'node:test'
 import { accountReport, changeAccount, userPage } from '../src/admin-data.js'
 import { handleAdmin } from '../src/admin.js'
-import { gameReport } from '../src/admin-games.js'
-import { gamesPage, userDetails } from '../src/admin-page.js'
+import { gameRecords, gameReport, recordOptions } from '../src/admin-games.js'
+import { gamesPage, recordsPage, userDetails } from '../src/admin-page.js'
 import { accountService, digest } from '../src/auth.js'
 import { gameSessionAllowed } from '../src/game-sessions.js'
 import { recoverAccount } from '../src/recovery.js'
@@ -82,12 +82,19 @@ test('the admin routes require the correct signed Access identity and same-origi
   assert.equal((await request('/admin/style.css')).status, 403)
   assert.equal((await request('/admin/filters.js')).status, 403)
   assert.equal((await request('/admin?tab=games')).status, 403)
+  assert.equal((await request('/admin?tab=games&game=chess&view=lessons')).status, 403)
   assert.equal((await request('/admin', await token('ordinary@example.test'))).status, 403)
   assert.equal((await request('/admin', await token(auditor, 'different-app'))).status, 403)
   assert.equal((await request('/admin', await token(auditor, env.ADMIN_ACCESS_AUD, '-20m'))).status, 403)
   const otherKey = (await generateKeyPair('RS256')).privateKey
   assert.equal((await request('/admin', await token(auditor, env.ADMIN_ACCESS_AUD, '20m', otherKey))).status, 403)
   const session = await token(auditor)
+  const detailsPath = '/admin?tab=games&game=chess'
+  for (const bad of ['&user=', '&user=unknown', '&page=-4', '&view=bad', '&filter=constructor'])
+    assert.equal((await request(detailsPath + bad, session)).status, 404)
+  const personal = await (await request(detailsPath + '&user=sample&q=captain', session)).text()
+  assert.match(personal, /未接入/)
+  assert.ok(personal.includes('href="/admin?user=sample&amp;q=captain"'))
   const list = await request('/admin?q=captain', session)
   assert.equal(list.status, 200)
   const page = await list.text()
@@ -250,6 +257,7 @@ test('game rollups keep chess variants separate and count a shared battle only o
   battle.exec('PRAGMA query_only = ON')
   const sources = { CHESS_DB: binding(chess), BATTLESHIP_DB: binding(battle) }
   const all = await gameReport(sources)
+  assert.ok(gamesPage(all).includes('href="/admin?tab=games&amp;game=chess&amp;view=lessons"'))
   assert.equal(all.chess.players, 2)
   assert.equal(all.chess.saves, 2)
   assert.equal(all.chess.records, 1)
@@ -270,6 +278,7 @@ test('game rollups keep chess variants separate and count a shared battle only o
   assert.equal(stats.battleship.losses, 0)
   const profile = { id: 'one', name: 'One', email: 'one@example.test', registered: 42 }
   const html = userDetails(profile, { games: stats })
+  assert.ok(html.includes('href="/admin?tab=games&amp;game=chess&amp;user=one&amp;view=lessons"'))
   assert.match(html, /100\.0%/)
   assert.ok(!html.includes(owner('one')))
   const none = await gameReport(sources, 'other')
@@ -288,4 +297,100 @@ test('unavailable game sources are distinct from zero and do not affect other re
   assert.match(gamesPage(partial), /读取失败/)
   assert.doesNotMatch(gamesPage(partial), /private failure/)
   assert.match(gamesPage(await gameReport({})), /未接入/)
+})
+
+test('read-only match and lesson details preserve scope, ordering and the Sprout curriculum', async (t) => {
+  const { db, sqlite } = await database(t)
+  user(sqlite, 'one', 'captain', 'Player')
+  user(sqlite, 'two', 'crew', 'Second')
+  const chess = new DatabaseSync(':memory:')
+  t.after(() => chess.close())
+  chess.exec(`CREATE TABLE games (owner TEXT, game TEXT, variant TEXT, kind TEXT, side TEXT, level INTEGER,
+      started INTEGER, updated INTEGER, moves TEXT, resigned INTEGER, winner TEXT, start_fen TEXT);
+    CREATE TABLE training_stats (owner TEXT, lesson TEXT, errors INTEGER, completed_at INTEGER);
+    CREATE TABLE lesson_progress (owner TEXT, lesson TEXT, line TEXT, updated INTEGER);`)
+  const owner = id => createHash('sha256')
+    .update(JSON.stringify(['https://auth.yahaha.net/api/auth', id])).digest('base64url')
+  const save = chess.prepare("INSERT INTO games VALUES (?,?,?,?,'w',1,?,?,?,0,?,?)")
+  save.run(owner('one'), 'a', 'chess', 'friend', now, now + 1000, '["e4","e5","<img>"]', 'w', null)
+  save.run(owner('two'), 'b', 'chess', 'computer', now, now, '["d4"]', null, null)
+  save.run(owner('one'), 'c', 'xiangqi', 'record', now, now, '[]', null, 'test position')
+  function lesson(id, key, line, done) {
+    chess.prepare('INSERT INTO training_stats VALUES (?,?,2,?)').run(owner(id), key, done)
+    chess.prepare('INSERT INTO lesson_progress VALUES (?,?,?,?)').run(owner(id), key, JSON.stringify(line), now)
+  }
+  lesson('one', 'board', ['h1'], 0)
+  lesson('one', 'xo-greed', [], now)
+  lesson('two', 'x-board', [], 0)
+  lesson('two', 'x-mate1-0', ['a1a2'], now)
+  for (let i = 0; i < 20; i++) lesson('two', 'unknown-' + i, [], now)
+  chess.exec('PRAGMA query_only = ON')
+  sqlite.exec('PRAGMA query_only = ON')
+  const sources = { DB: db, CHESS_DB: binding(chess) }
+  const account = { id: 'one', email: 'captain@example.test' }
+  const read = async (params, user) => {
+    const options = recordOptions(new URLSearchParams(params))
+    const data = await gameRecords(sources, options, user)
+    assert.ok(!data.unavailable)
+    const html = recordsPage(data, options, user)
+    assert.ok(!html.includes(owner('one')) && !html.includes(owner('two')))
+    assert.doesNotMatch(html, /<img>|NaN|undefined/)
+    return { ...data, html }
+  }
+  const matches = await read('game=chess')
+  assert.equal(matches.rows.length, 2)
+  assert.match(matches.html, /captain/)
+  assert.match(matches.html, /crew/)
+  assert.match(matches.html, /白方胜/)
+  assert.match(matches.html, /&lt;img&gt;/)
+  const single = await read('game=chess', account)
+  assert.equal(single.rows.length, 1)
+  assert.doesNotMatch(single.html, /crew|d4/)
+  assert.equal((await read('game=chess&filter=computer', account)).rows.length, 0)
+  assert.match((await read('game=xiangqi&filter=record')).html, /test position/)
+  const summary = await gameReport(sources, 'one')
+  assert.equal(summary.xiangqi.completed, 1)
+  assert.equal(summary.chess.started, 1)
+  const studying = await read('game=chess&view=lessons&filter=studying', account)
+  assert.match(studying.html, /认识棋盘/)
+  assert.match(studying.html, /1 \/ 3 步/)
+  assert.match(studying.html, /答错 2 次/)
+  const solved = await read('game=xiangqi&view=lessons&filter=completed', account)
+  assert.match(solved.html, /开局应变/)
+  assert.match(solved.html, /1 \/ 1 步/)
+  const legacy = await read('game=xiangqi&view=lessons&filter=completed')
+  assert.match(legacy.html, /双车 · 杀局 1/)
+  assert.match(legacy.html, /一步杀 · 旧版/)
+  const first = await read('game=chess&view=lessons')
+  const second = await read('game=chess&view=lessons&page=2')
+  assert.ok(first.next && !second.next)
+  assert.match(first.html, /下一页/)
+  assert.match(second.html, /上一页/)
+  assert.equal(new Set([...first.rows, ...second.rows].map(row => row.lesson)).size, 21)
+  chess.exec("PRAGMA query_only = OFF; UPDATE games SET moves='null' WHERE game='a'; PRAGMA query_only = ON")
+  const opts = recordOptions(new URLSearchParams('game=chess'))
+  assert.match(recordsPage(await gameRecords(sources, opts), opts), /读取失败/)
+})
+
+test('Battleship details group both seats, tolerate a missing account and isolate personal results', async (t) => {
+  const { db, sqlite } = await database(t)
+  user(sqlite, 'one', 'captain', 'Player')
+  const battle = new DatabaseSync(':memory:')
+  t.after(() => battle.close())
+  battle.exec(`CREATE TABLE results (game TEXT, subject TEXT, won INTEGER, PRIMARY KEY(subject,game));
+    INSERT INTO results VALUES ('abc12345','one',1),('abc12345','missing-id',0),('def54321','missing-id',1);
+    PRAGMA query_only = ON;`)
+  const opts = recordOptions(new URLSearchParams('game=battleship'))
+  assert.equal(recordOptions(new URLSearchParams('game=battleship&view=lessons')), null)
+  const sources = { DB: db, BATTLESHIP_DB: binding(battle) }
+  const all = await gameRecords(sources, opts)
+  assert.equal(all.rows.length, 2)
+  const page = recordsPage(all, opts)
+  assert.match(page, /captain/)
+  assert.match(page, /未匹配账号/)
+  assert.doesNotMatch(page, /missing-id|课程进度/)
+  const personal = await gameRecords(sources, opts, { id: 'one' })
+  assert.equal(personal.rows.length, 1)
+  assert.deepEqual(personal.rows[0].players, [{ subject: 'one', won: 1 }])
+  assert.match(recordsPage(await gameRecords({}, opts), opts), /未接入/)
 })
