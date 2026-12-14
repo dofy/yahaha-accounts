@@ -702,6 +702,45 @@ html:lang(en) .text {
 .identity-heading b {
   color: var(--ink);
 }
+.profile-action {
+  flex: none;
+  margin-left: auto;
+  min-height: 40px;
+  padding: 6px 12px;
+  gap: 5px;
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 9%, transparent);
+}
+.profile-action:hover {
+  background: color-mix(in srgb, var(--blue) 16%, transparent);
+}
+@media (max-width: 460px) {
+  .identity-heading {
+    gap: 10px;
+  }
+  #portrait {
+    width: 50px;
+  }
+  .identity-heading h2 {
+    font-size: 21px;
+  }
+  .profile-action {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 374px) {
+  .identity-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .profile-action {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+}
 #shuffleNickname {
   flex: 0 0 44px;
   height: 44px;

@@ -1,5 +1,6 @@
 // A common 24-unit grid keeps action icons and application marks aligned.
 const symbols = {
+  edit: '<path d="m15 5 4 4M4 20l5-1L20 8a2.83 2.83 0 0 0-4-4L5 15Z"/>',
   dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-width="3" d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   language:

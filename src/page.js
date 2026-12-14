@@ -150,15 +150,8 @@ function choices(name, title, shuffle, options, current, color) {
   </fieldset>`
 }
 
-function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0, linked = false } = {}) {
-  return `<section class="identity">
-    <div class="identity-heading">
-      <span id="portrait">${portrait(avatar, avatarColor)}</span>
-      <div><h2>个人资料</h2>
-        <p><span>登录用户名</span> <b id="username" translate="no">${escape(username)}</b></p>
-      </div>
-    </div>
-    <div class="field"><label for="nickname">昵称</label>
+function profileEditor(name, avatar, avatarColor, linked) {
+  return `<div class="field"><label for="nickname">昵称</label>
       <div class="control">${icon('user')}
         <input id="nickname" name="nickname" required maxlength="32" autocomplete="nickname" data-linked="${linked}" value="${escape(name)}">
         <button type="button" id="shuffleNickname" aria-label="随机昵称" title="随机昵称">${icon('dice')}</button>
@@ -167,11 +160,31 @@ function signedIn({ username = '', name = '', avatar = 0, avatarColor = 0, linke
     ${choices('avatar', '头像', '随机头像', avatarOptions, avatar, avatarColor)}
     ${choices('avatarColor', '背景色', '随机背景色', [...avatarColors.entries()], avatarColor)}
     <p class="profile-hint">两个棋站共用昵称和头像。海战代号单独设置。</p>
-    <button class="primary" type="submit" value="save">${icon('check')}保存资料</button>
-    <output role="status" aria-live="polite"></output>
-    ${destinations(true)}
+    <button class="primary" type="submit" value="save">${icon('check')}保存资料</button>`
+}
+
+function accountActions() {
+  return `${destinations(true)}
     <button class="secondary" type="submit" value="logout" formnovalidate>${icon('logout')}退出账号中心</button>
-    <p class="profile-hint">退出账号中心后，已登录的应用需单独退出。</p>
+    <p class="profile-hint">退出账号中心后，已登录的应用需单独退出。</p>`
+}
+
+function signedIn(editing, profile = {}) {
+  const { username = '', name = '', avatar = 0, avatarColor = 0, linked = false } = profile
+  return `<section class="identity">
+    <div class="identity-heading">
+      <span id="portrait">${portrait(avatar, avatarColor)}</span>
+      <div>
+        ${editing ? '<h2>编辑资料</h2>' : `<h2 translate="no" dir="auto">${escape(name)}</h2>`}
+        <p><span>登录用户名</span> <b id="username" translate="no">${escape(username)}</b></p>
+      </div>
+      ${editing
+        ? `<a class="profile-action" href="/">${icon('cancel')}取消</a>`
+        : `<a class="profile-action" href="/account/edit">${icon('edit')}编辑资料</a>`}
+    </div>
+    ${editing ? profileEditor(name, avatar, avatarColor, linked) : ''}
+    <output role="status" aria-live="polite"></output>
+    ${editing ? '' : accountActions()}
   </section>`
 }
 
@@ -181,13 +194,14 @@ export function page(view, params = new URLSearchParams(), profile) {
       id === params.get('client_id') &&
       href + 'auth/callback' === params.get('redirect_uri'),
   )
-  const title = { login: '登录', consent: '授权登录', account: '已登录' }[view]
-  const contents =
-    view === 'account'
-      ? signedIn(profile)
-      : view === 'consent'
-        ? consent(app?.[1])
-        : credentials()
+  const title = { login: '登录', consent: '授权登录', account: '已登录', edit: '编辑资料' }[view]
+  const signedInView = view === 'account' || view === 'edit'
+  const action = { account: '/account/logout', edit: '/account/profile' }[view] || '/login'
+  const contents = signedInView
+    ? signedIn(view === 'edit', profile)
+    : view === 'consent'
+      ? consent(app?.[1])
+      : credentials()
   // Only allow registered app labels. Escape user values in the account view.
   return `<!doctype html>
 <html lang="zh-CN">
@@ -206,9 +220,9 @@ export function page(view, params = new URLSearchParams(), profile) {
     <h1><img src="/logo.svg" width="52" height="55" alt=""><span>Yahaha</span>账号中心</h1>
     <div class="panel">
       ${view === 'login' && app ? `<p class="destination">${icon(app[2])}登录后返回${app[1]}</p>` : ''}
-      <form data-view="${view}" method="post" action="${view === 'account' ? '/account/profile' : '/login'}">
+      <form data-view="${view}" method="post" action="${action}">
         ${contents}
-        ${view === 'account' ? '' : '<output role="status" aria-live="polite"></output>'}
+        ${signedInView ? '' : '<output role="status" aria-live="polite"></output>'}
       </form>
       ${view === 'login' && !app ? destinations(false) : ''}
     </div>

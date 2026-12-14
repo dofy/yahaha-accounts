@@ -57,21 +57,15 @@ function updateLanguage() {
   }
   const login = mode === 'login',
     reset = mode === 'recover'
-  const heading =
-    view === 'consent'
-      ? '授权登录'
-      : view === 'account'
-        ? '已登录'
-        : backingUp
-          ? '保存恢复码'
-          : login
-            ? '登录'
-            : reset
-              ? '重设密码'
-              : '注册'
+  const heading = {
+    consent: '授权登录',
+    account: '已登录',
+    edit: '编辑资料',
+    login: backingUp ? '保存恢复码' : login ? '登录' : reset ? '重设密码' : '注册',
+  }[view]
   document.title = translate(heading) + ' · Yahaha ' + translate('账号中心')
   output.textContent = translate(lastMessage)
-  if (view === 'account') previewAvatar()
+  if (view === 'edit') previewAvatar()
   if (view !== 'login') return
   const text = (selector, value) => {
     document.querySelector(selector).textContent = translate(value)
@@ -249,6 +243,15 @@ function previewAvatar() {
 }
 
 if (view === 'account') {
+  try {
+    if (sessionStorage.getItem('yahaha.profileSaved')) {
+      sessionStorage.removeItem('yahaha.profileSaved')
+      message('资料已保存。', true)
+    }
+  } catch {}
+}
+
+if (view === 'edit') {
   function generateName(keepAdjective) {
     const label = form.querySelector('input[name="avatar"]:checked').getAttribute('aria-label')
     form.nickname.value = nickname(
@@ -307,27 +310,30 @@ form.onsubmit = async (event) => {
   form.setAttribute('aria-busy', 'true')
   form.inert = true
   try {
+    if (view === 'edit') {
+      const name = form.nickname.value.trim()
+      if (!name) return message('请填写 1–32 位昵称并选择头像。')
+      const res = await fetch('/account/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: byId('username').textContent,
+          name,
+          profileMode: form.nickname.dataset.linked === 'true' ? 'linked' : 'custom',
+          avatar: Number(form.avatar.value),
+          avatarColor: Number(form.avatarColor.value),
+        }),
+      })
+      if (!res.ok)
+        return message((await res.json()).message || '提交失败，请检查输入后重试。')
+      try {
+        sessionStorage.setItem('yahaha.profileSaved', '1')
+      } catch {}
+      location.replace('/')
+      return
+    }
     if (view === 'account') {
-      if (event.submitter?.value !== 'logout') {
-        const name = form.nickname.value.trim()
-        if (!name) return message('请填写 1–32 位昵称并选择头像。')
-        const res = await fetch('/account/profile', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: byId('username').textContent,
-            name,
-            profileMode: form.nickname.dataset.linked === 'true' ? 'linked' : 'custom',
-            avatar: Number(form.avatar.value),
-            avatarColor: Number(form.avatarColor.value),
-          }),
-        })
-        if (!res.ok)
-          return message((await res.json()).message || '提交失败，请检查输入后重试。')
-        form.nickname.value = name
-        message('资料已保存。', true)
-        return
-      }
+      if (event.submitter?.value !== 'logout') return
       // A native no-referrer form posts Origin: null. Fetch preserves the same-origin check.
       const res = await fetch('/account/logout', { method: 'POST' })
       if (!res.ok) throw Error('退出未完成，请重试。')
