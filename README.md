@@ -50,7 +50,7 @@ Administrators sign in to [the admin console](https://auth.yahaha.net/admin) thr
 
 An admin password reset locks password sign-in, revokes sessions across all three games and the account center, and displays a replacement recovery code once. Send that code privately to the account holder. They have 30 minutes to enter it on the **Forgot password?** screen and set a new password. A fresh reset replaces the previous code. Banning also revokes all sessions and blocks sign-in until the ban is lifted. After a ban or reset, the player signs in again to access their existing gameplay records.
 
-The optional game reports show saved games and course progress for both chess sites, plus Battleship results. Open an account for its individual breakdown. See the [admin deployment guide](docs/admin.md) for optional database bindings and verification.
+The game reports show saved games and course progress for both chess sites, plus Battleship results. Open a site's records to inspect saved moves, filter lessons by completion or review players' results. Open an account first to limit the same views to one player. See the [admin deployment guide](docs/admin.md) for database bindings and verification.
 
 ## Local development
 

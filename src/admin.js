@@ -1,7 +1,7 @@
 import { administrator } from './admin-access.js'
 import { accountReport, adminActions, adminUser, auditPage, changeAccount, userCounts, userPage } from './admin-data.js'
-import { adminPage, auditList, gamesPage, reportPage, userDetails, userList } from './admin-page.js'
-import { gameReport } from './admin-games.js'
+import { adminPage, auditList, gamesPage, recordsPage, reportPage, userDetails, userList } from './admin-page.js'
+import { gameRecords, gameReport, recordOptions } from './admin-games.js'
 import { readSmallBody } from './request-body.js'
 
 const html = (body, status = 200) =>
@@ -53,7 +53,6 @@ export async function handleAdmin(request, env, origin, assets, keys) {
   if (pathname !== '/admin' && pathname !== '/admin/') return new Response(null, { status: 404 })
 
   const tab = searchParams.get('tab')
-  if (tab === 'games') return html(adminPage(actor, tab, gamesPage(await gameReport(env))))
   if (tab === 'reports') return html(adminPage(actor, tab, reportPage(await accountReport(db))))
   if (tab === 'audit') {
     const before = readCursor(searchParams.get('before'))
@@ -66,6 +65,17 @@ export async function handleAdmin(request, env, origin, assets, keys) {
     status: ['active', 'banned', 'reset'].includes(requested) ? requested : 'all',
     before: readCursor(searchParams.get('before')),
     after: searchParams.has('before') ? null : readCursor(searchParams.get('after')),
+  }
+  if (tab === 'games') {
+    if (!searchParams.has('game')) return html(adminPage(actor, tab, gamesPage(await gameReport(env))))
+    const options = recordOptions(searchParams)
+    if (!options) return html(adminPage(actor, tab, '<h1>找不到游戏明细</h1>'), 404)
+    const id = searchParams.get('user')
+    const user = validId(id) ? await adminUser(db, id) : null
+    if (id !== null && !user) return html(adminPage(actor, tab, '<h1>找不到该用户</h1>'), 404)
+    const result = await gameRecords(env, options, user)
+    const title = options.view === 'matches' ? '对局记录' : '课程进度'
+    return html(adminPage(actor, tab, recordsPage(result, options, user, filters), title))
   }
   if (searchParams.has('user')) {
     const id = searchParams.get('user')

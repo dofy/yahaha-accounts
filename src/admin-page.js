@@ -5,12 +5,17 @@ import { avatarOf } from './profile.js'
 import { portrait } from './avatars.js'
 import { picker } from './ui/picker-markup.js'
 import { pageSize } from './admin-data.js'
+import { recordFilters } from './admin-games.js'
+import lessons from './lessons.json' with { type: 'json' }
 
 const f = new Intl.NumberFormat('zh-CN')
 const date = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23',
 })
-const time = (value) => value ? date.format(value) : '—'
+function time(value) {
+  const stamp = new Date(value)
+  return value && Number.isFinite(stamp.getTime()) ? date.format(stamp) : '—'
+}
 const number = (value) => f.format(value ?? 0)
 const username = (user) => user.email.split('@')[0]
 const href = (query) => {
@@ -173,7 +178,7 @@ ${resetCode ? `<section class="notice"><h2>${icon('key')}新恢复码</h2>
   <label>一次性恢复码<input readonly value="${escape(resetCode)}" autocomplete="off" spellcheck="false"></label>
 </section>` : ''}
 ${action ? accountActions(user, action) : ''}
-${games ? `<h2 class="subhead">${icon('games')}游戏数据</h2>${gamePanels(games, true)}` : ''}`
+${games ? `<h2 class="subhead">${icon('games')}游戏数据</h2>${gamePanels(games, user, filters)}` : ''}`
 }
 
 const games = [
@@ -196,7 +201,7 @@ function breakdown(items) {
       `<div><dt><i class="part-${index}"></i>${name}</dt><dd>${number(value)}</dd></div>`).join('')}</dl>`
 }
 
-function gamePanels(data, personal) {
+function gamePanels(data, personal, filters) {
   return `<div class="game-panels">${games.map(([key, label, mark]) => {
     const row = data[key]
     const battle = key === 'battleship'
@@ -204,29 +209,121 @@ function gamePanels(data, personal) {
     if (row.unavailable)
       return `<section class="panel game">${title}<p class="unavailable">${icon('info')}${row.unavailable}</p></section>`
     const total = battle ? row.matches : row.saves
+    const base = { tab: 'games', game: key, user: personal?.id, ...listQuery(filters) }
+    const matches = href(base)
+    const progress = href({ ...base, view: 'lessons' })
     return `<section class="panel game">
       ${title}
-      <p class="game-total"><strong>${number(total)}</strong>${battle ? '已结算对局' : '对局存档'}</p>
+      <a class="game-total" href="${matches}"><strong>${number(total)}</strong>${battle ? '已结算对局' : '对局存档'}</a>
       ${battle ? breakdown([['胜场', row.wins], ['负场', row.losses]]) :
         breakdown([['人机对局', row.computer], ['好友对局', row.friends], ['棋谱', row.records]])}
       <dl class="game-extra">
         ${personal ? '' : `<div><dt>${battle ? '参战账号' : '有对局存档的账号'}</dt><dd>${number(row.players)}</dd></div>`}
         ${battle ? `<div><dt>${personal ? '胜率' : '玩家战绩条数'}</dt><dd>${personal ?
           (row.results ? (100 * row.wins / row.results).toFixed(1) + '%' : '—') : number(row.results)}</dd></div>` :
-          `<div><dt>已完成 / 已开始的课程</dt><dd>${number(row.completed)} / ${number(row.started)}</dd></div>`}
+          `<div><dt>已完成 / 已开始的课程</dt><dd><a href="${progress}">${number(row.completed)} / ${number(row.started)}</a></dd></div>`}
       </dl>
+      <div class="game-links">
+        <a href="${matches}" aria-label="${label}对局记录">${icon('history')}对局记录${icon('next')}</a>
+        ${battle ? '' : `<a href="${progress}" aria-label="${label}课程进度">${icon('book')}课程进度${icon('next')}</a>`}
+      </div>
     </section>`
   }).join('')}</div>`
 }
 
 export function gamesPage(data) {
-  return `${heading('games')}${gamePanels(data, false)}
+  return `${heading('games')}${gamePanels(data)}
   <section class="panel guide"><h2>${icon('info')}统计口径</h2>
     <p>棋类按账号统计云端存档，同一场好友对局可能由双方分别保存。课程按账号与课程的组合计数。</p>
     <p>大海战按对局去重，胜负按登录玩家分别记录。同一场对局可能有两条战绩。</p>
     <p>仅统计已同步的游戏数据。前往<a href="/admin">用户管理</a>，打开账号详情可查看个人记录。</p>
     ${Object.values(data).some((row) => row.unavailable === '未接入') ? '<p>未接入的游戏需要先在后台部署配置中绑定对应的游戏数据库。</p>' : ''}
   </section>`
+}
+
+function playerLink(names, key) {
+  const player = names.get(key)
+  return player
+    ? `<a class="record-player" href="${href({ user: player.id })}">${icon('user')}<bdi>${escape(player.username)}</bdi></a>`
+    : '<span class="muted">未匹配账号</span>'
+}
+
+function chessRecord(row, game) {
+  const side = color => color === 'w' ? (game === 'chess' ? '白方' : '红方') : '黑方'
+  const record = row.kind === 'record'
+  const level = ['启蒙', '简单', '进阶', '困难', '大师'][row.level]
+  const label = recordFilters.matches[row.kind]
+  const moves = row.moves
+  let result = row.resigned ? '已认输' : '未记录结果'
+  if (row.winner === 'draw') result = '和棋'
+  else if (row.winner) result = side(row.winner) + '胜'
+  const details = moves.length || row.fen ? `<details class="moves">
+    <summary>${icon('down')}查看${moves.length ? '棋步' : '起始局面'}</summary>
+    ${row.fen ? `<p>起始局面 <code>${escape(row.fen)}</code></p>` : ''}
+    ${moves.length ? `<ol>${moves.map(move => `<li>${escape(move)}</li>`).join('')}</ol>` : ''}
+  </details>` : ''
+  return `<div class="record-title"><strong>${label}${row.kind === 'computer' ? ' · ' + level : ''}</strong>
+    <small>${record ? '先行' : '执子'} · ${side(row.side)} · ${number(moves.length)} 手</small></div>
+    <div><span class="status">${result}</span></div>
+    <div class="record-date"><span>更新 ${time(row.updated)}</span><small>开始 ${time(row.started)}</small></div>
+    ${details}`
+}
+
+function lessonRecord(row) {
+  const info = Object.hasOwn(lessons, row.lesson) ? lessons[row.lesson] : null
+  const done = row.completed > 0
+  let progress = ''
+  if (info) {
+    const { total, mode } = info
+    const steps = mode === 'direct' ? row.steps : Math.ceil((row.steps - Number(mode === 'reply')) / 2)
+    const count = done ? total : Math.max(0, Math.min(steps, total))
+    progress = `<progress max="${total}" value="${count}" aria-label="课程进度"></progress>${count} / ${total} 步`
+  }
+  return `<div class="record-title"><strong>${escape(info?.title ?? row.lesson)}</strong>
+    <small>${info ? escape(info.chapter) : '未收录课程'}</small></div>
+    <div><span class="status ${done ? 'active' : 'reset'}">${done ? '已完成' : '学习中'}</span>
+    <small class="lesson-steps">${progress}</small></div>
+    <div class="record-date"><span>更新 ${time(row.updated)}</span>
+      <small>答错 ${number(row.errors)} 次${done ? ' · 完成 ' + time(row.completed) : ''}</small></div>`
+}
+
+function battleRecord(row, names, personal) {
+  return `<div class="record-title"><strong>对局 #${escape(row.game.slice(0, 8))}</strong></div>
+    ${row.players.map(({ won, subject }) => `<div class="participant">
+      <span class="status ${won ? 'active' : 'banned'}">${won ? '胜' : '负'}</span>
+      ${personal ? '' : playerLink(names, subject)}</div>`).join('')}`
+}
+
+export function recordsPage(result, options, user, filters) {
+  const { game, view, filter, page } = options
+  const [, label, mark] = games.find(([key]) => key === game)
+  const battle = game === 'battleship'
+  const base = { tab: 'games', game, ...(user ? { user: user.id, ...listQuery(filters) } : {}) }
+  const query = { ...base, view, filter: filter === 'all' ? '' : filter }
+  const url = n => href({ ...query, page: n > 1 ? n : '' })
+  const back = user ? href({ user: user.id, ...listQuery(filters) }) : '/admin?tab=games'
+  const header = `<a class="back" href="${back}">${icon('back')}返回${user ? '用户详情' : '游戏数据'}</a>
+    <div class="heading">
+      <h1 class="record-heading"><span class="tile ${mark}">${icon(mark)}</span>${label}${user ? `<bdi>${escape(username(user))}</bdi>` : ''}</h1>
+      <a class="refresh" href="${url(page)}">${icon('refresh')}刷新</a>
+    </div>`
+  const toolbar = `<div class="record-tools">
+    <nav aria-label="游戏明细">
+      <a href="${href(base)}"${view === 'matches' ? ' aria-current="page"' : ''}>${icon('history')}对局记录</a>
+      ${battle ? '' : `<a href="${href({ ...base, view: 'lessons' })}"${view === 'lessons' ? ' aria-current="page"' : ''}>${icon('book')}课程进度</a>`}
+    </nav>
+    ${battle ? '' : `<nav aria-label="筛选明细">${Object.entries(recordFilters[view]).map(([key, name]) =>
+      `<a href="${href({ ...base, view, filter: key === 'all' ? '' : key })}"${filter === key ? ' aria-current="true"' : ''}>${name}</a>`).join('')}</nav>`}
+  </div>`
+  const { rows, next, names, unavailable } = result
+  const body = !rows?.length
+    ? `<p class="empty">${icon('info')}${unavailable || (view === 'lessons' ? '暂无符合条件的课程进度' : '暂无符合条件的对局记录')}</p>`
+    : `<ol class="record-list${battle ? ' battles' : ''}${user ? ' personal' : ''}">${rows.map(row =>
+      `<li>${battle ? battleRecord(row, names, user) : `${user ? '' : playerLink(names, row.owner)}
+        ${view === 'lessons' ? lessonRecord(row) : chessRecord(row, game)}`}</li>`).join('')}</ol>`
+  return `${header}<section class="panel">${toolbar}${body}
+    ${unavailable ? '' : paging('游戏明细', rows.length, page > 1 && url(page - 1), next && url(page + 1))}
+  </section>${battle ? '<p class="records-note">每局仅展示已登录玩家的战绩。大海战未保存结算时间和逐步操作。</p>' : ''}`
 }
 
 function registrations(days) {

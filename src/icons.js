@@ -1,5 +1,7 @@
 // A common 24-unit grid keeps action icons and application marks aligned.
 const symbols = {
+  book: '<path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1Zm0 0v14"/>',
+  history: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20a7 6 0 0 1 14 0M16 5a3.5 3.5 0 0 1 0 6.5M18 15a6 6 0 0 1 4 5"/>',
   reports: '<path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/>',
   audit: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
