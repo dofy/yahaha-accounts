@@ -4,6 +4,7 @@
   --muted: #586d84;
   --blue: #124981;
   --line: #d8e1ec;
+  --autofill-bg: #edf4fc;
   --gold: #c69b52;
   font:
     16px/1.55 'PingFang SC',
@@ -627,6 +628,7 @@ html:lang(en) .text {
   --muted: #b2c3da;
   --blue: #f2cf8b;
   --line: #304863;
+  --autofill-bg: #152f4d;
 }
 [data-color='dark'] body {
   background-color: #405a7c;
@@ -681,6 +683,18 @@ html:lang(en) .text {
 [data-color='dark'] output.success:not(:empty) {
   background: #0d3c37;
   color: #baf5e1;
+}
+
+/* Extend the autofill tint behind the icons and cover the browser's input-only fill. */
+@media not (forced-colors: active) {
+  .control:has(input:is(:autofill, :-webkit-autofill)) {
+    background-color: var(--autofill-bg);
+  }
+  .control input:is(:autofill, :-webkit-autofill) {
+    box-shadow: inset 0 0 0 50px var(--autofill-bg);
+    -webkit-text-fill-color: var(--ink);
+    caret-color: var(--ink);
+  }
 }
 
 .identity-heading {
